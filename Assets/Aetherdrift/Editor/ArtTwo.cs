@@ -56,10 +56,11 @@ namespace Aetherdrift.EditorTools
 
         public static Material Mat(string name)
         {
+            // Not one of ours: ProjectBuilder makes it, once for every chapter.
+            if (!Looks.TryGetValue(name, out var k)) return AssetDatabase.LoadAssetAtPath<Material>($"{Gen}/Materials/{name}_{ProjectBuilder.Chapter}.mat") ?? throw new InvalidOperationException($"No material {name} for {ProjectBuilder.Chapter}");
             if (Mats.TryGetValue(name, out var done) && done != null) return done;
             string path = $"{Gen}/Materials/{name}.mat";
             var saved = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (!Looks.TryGetValue(name, out var k)) return Mats[name] = saved;       // Chapter 1's own materials
             var m = saved; if (m == null || !Persist) m = new Material(AssetDatabase.LoadAssetAtPath<Shader>($"{Base}/Shaders/RimShip.shadergraph")) { name = name };
             m.SetColor("_HullColor", k.Hull); m.SetColor("_TrimColor", k.Trim); m.SetColor("_PaintColor", k.Paint); m.SetColor("_RimColor", k.Rim); m.SetColor("_GlowColor", k.Glow);
             m.SetFloat("_RimPower", 4.5f); m.SetFloat("_DetailScale", k.Scale); m.SetFloat("_Gloss", k.Gloss);

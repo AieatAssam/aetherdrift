@@ -55,6 +55,9 @@ namespace Aetherdrift
             Application.runInBackground = true;
             // Other work on the machine may hold the focus. Queued device events should reach the game all the same.
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            // Whoever is at the computer must not play along by accident, nor have to listen.
+            foreach (var d in InputSystem.devices.Where(d => d.native).ToArray()) InputSystem.DisableDevice(d);
+            AudioListener.volume = 0;
         }
 
         float alive;

@@ -131,6 +131,7 @@ namespace Aetherdrift.EditorTools
 
         /// <summary>The chapter being built. Materials carry its name, so no chapter can repaint another.</summary>
         static Look look = Look.All[0];
+        internal static string Chapter => look.Name;
 
         static Material Mat(string name, Shader shader, Action<Material> fill = null)
         {
