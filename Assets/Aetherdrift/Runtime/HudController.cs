@@ -80,33 +80,57 @@ namespace Aetherdrift
 
         // ---- Soft backings ------------------------------------------------
 
-        const int Feather = 64;
         readonly List<Texture2D> backings = new List<Texture2D>();
+        readonly List<VisualElement> shades = new List<VisualElement>();
+        VisualElement solid;
         bool? backedWide;
 
-        /// <summary>Darkness that fades out towards the open sides, sliced so the fade keeps its width at any size.</summary>
-        void Back(VisualElement e, float strength, bool left, bool right, bool up, bool down)
+        /// <summary>Darkness behind a panel, fading out towards its open sides, sliced so the fade keeps its width at any size. It reaches past the panel by <paramref name="out"/> at the sides and <paramref name="over"/> at the open top.</summary>
+        VisualElement Back(VisualElement e, float strength, bool left, bool right, bool up, bool down, int across, int along = 64, float side = 0f, float over = 0f)
         {
-            const int size = Feather * 2 + 4;
-            var t = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
-            float Edge(int at, bool open) => open ? Mathf.SmoothStep(0f, 1f, at / (float)Feather) : 1f;
-            for (int y = 0; y < size; y++)
-                for (int x = 0; x < size; x++)
-                    t.SetPixel(x, y, new Color(.008f, .02f, .024f, strength * Edge(x, left) * Edge(size - 1 - x, right) * Edge(size - 1 - y, up) * Edge(y, down)));
-            t.Apply(false, true); backings.Add(t);
-            e.style.backgroundImage = new StyleBackground(t);
-            e.style.unitySliceLeft = e.style.unitySliceRight = e.style.unitySliceTop = e.style.unitySliceBottom = Feather;
+            int w = across * 2 + 4, h = along * 2 + 4;
+            var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            float Edge(int at, int feather, bool open) => open ? Mathf.SmoothStep(0f, 1f, at / (float)feather) : 1f;
+            var dots = new Color[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                    dots[y * w + x] = new Color(.008f, .02f, .024f, strength * Edge(x, across, left) * Edge(w - 1 - x, across, right) * Edge(h - 1 - y, along, up) * Edge(y, along, down));
+            t.SetPixels(dots); t.Apply(false, true); backings.Add(t);
+            var shade = new VisualElement { pickingMode = PickingMode.Ignore }; shade.AddToClassList("shade");
+            shade.style.backgroundImage = new StyleBackground(t);
+            shade.style.unitySliceLeft = shade.style.unitySliceRight = across; shade.style.unitySliceTop = shade.style.unitySliceBottom = along;
+            shade.style.left = left ? -side : 0f; shade.style.right = right ? -side : 0f; shade.style.top = up ? -over : 0f; shade.style.bottom = 0f;
+            e.Insert(0, shade); shades.Add(shade);
+            return shade;
         }
 
         void BackAll(bool wide)
         {
             if (backedWide == wide) return;
             backedWide = wide;
+            foreach (var x in shades) x.RemoveFromHierarchy();
             foreach (var t in backings) Destroy(t);
-            backings.Clear();
-            Back(top, wide ? .55f : .84f, false, wide, false, true);     // light: the star shines through it on a wide screen
-            Back(foot, .88f, wide, wide, true, false);
-            foreach (var layer in new[] { card, end }) Back(layer.Q<VisualElement>(className: "card"), .94f, wide, wide, true, false);
+            backings.Clear(); shades.Clear();
+            int across = wide ? 180 : 64; float side = wide ? 125f : 0f;
+            Back(top, wide ? .55f : .84f, false, wide, false, true, across, 64, wide ? 90f : 0f);     // light: the star shines through it on a wide screen
+            Back(foot, .88f, wide, wide, true, false, across, 64, side);
+            solid = Back(foot, .84f, wide, wide, true, false, across, 48, side, 30f); Show(solid, false);     // a list is read, not looked through
+            foreach (var layer in new[] { card, end }) Back(layer.Q<VisualElement>(className: "card"), .94f, wide, wide, true, false, across, 64, side);
+        }
+
+        /// <summary>How dark the panels make this point of the screen (0 to 1 each way, from the bottom left). A star behind them must dim as if by gas, not turn into a grey disc.</summary>
+        public float ShadeAt(Vector2 at)
+        {
+            if (safe == null || root == null || safe.style.display == DisplayStyle.None) return 0f;
+            var size = root.layout.size; var p = new Vector2(at.x * size.x, (1f - at.y) * size.y); float most = 0f;
+            foreach (var x in shades)
+            {
+                bool seen = true; for (var e = x; e != null && seen; e = e.parent) seen = e.resolvedStyle.display != DisplayStyle.None;
+                if (!seen) continue;
+                var r = x.worldBound; float fall = 34f;      // the disc has a width of its own
+                most = Mathf.Max(most, Mathf.Clamp01(1f - Mathf.Max(Mathf.Max(r.xMin - p.x, p.x - r.xMax), Mathf.Max(r.yMin - p.y, p.y - r.yMax)) / fall));
+            }
+            return most;
         }
 
         /// <summary>A small speaker in the corner: waves when on, struck through when off.</summary>
@@ -405,6 +429,21 @@ namespace Aetherdrift
                 float above = top.resolvedStyle.display == DisplayStyle.None ? 0f : top.layout.height - top.resolvedStyle.paddingBottom * .6f;
                 float centre = (above + all - below) * .5f / all;
                 return float.IsNaN(centre) ? .45f : Mathf.Clamp(centre, .2f, .5f);
+            }
+        }
+
+        /// <summary>The part of the screen no panel covers, as shares of its height from the top: where it begins and where it ends.</summary>
+        public Vector2 FreeSpan
+        {
+            get
+            {
+                float all = safe == null ? 0f : safe.layout.height;
+                if (!(all > 0f)) return new Vector2(0f, 1f);
+                var over = endOpen != Outcome.None ? end : CardVisible ? card : null;
+                float below = over != null ? over.Q<VisualElement>(className: "card").layout.height - 40f : foot.resolvedStyle.display == DisplayStyle.None ? 0f : foot.layout.height - 34f;
+                float above = backedWide == true || top.resolvedStyle.display == DisplayStyle.None ? 0f : top.layout.height - top.resolvedStyle.paddingBottom;
+                var span = new Vector2(above / all, 1f - below / all);
+                return float.IsNaN(span.x + span.y) || span.y - span.x < .12f ? new Vector2(0f, 1f) : span;
             }
         }
 

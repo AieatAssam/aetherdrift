@@ -185,7 +185,7 @@ namespace Aetherdrift
                 "hot" => ($"Hot, +{Game.HarvestAmount(o.Target, HarvestMode.Hot)}", "signature " + Signed(Game.HarvestNoise(o.Target, HarvestMode.Hot))),
                 "trade" => ("Trade", Units(Game.TradeCostAt(o.Target), "alloy")),
                 "drift" => ("Drift", Units(Game.DriftCost, "isotope")),
-                _ => ("Listening post", Units(b.PostAlloyCost, "alloy"))
+                _ => (root.ClassListContains("wide") ? "Listening post" : "Listen", Units(b.PostAlloyCost, "alloy"))
             };
             if (o.Id == "post") c.Tip = "Leave a listening post. Warns of a sweep one turn sooner. Dulls the ping while you anchor beside it. A little louder every turn.";
             return c;
@@ -278,7 +278,7 @@ namespace Aetherdrift
                 line.EnableInClassList("fitted", fitted); line.EnableInClassList("blocked", why != null && !fitted);
             }
             Reveal(pickList, pick.Count > 0); Show(special, own.Count > 0);
-            actionRow.EnableInClassList("crowded", row.Count > 2);
+            if (solid != null) Show(solid, pick.Count > 0);
 
             // End Turn: the change it makes, or what this chapter adds to it.
             string change = Game.Finale is JudasChapter && end.Hint.IndexOf("Suspicion") is var at0 && at0 >= 0 ? end.Hint.Substring(at0).TrimEnd('.').ToLowerInvariant() : (Mathf.RoundToInt(Game.EndTurnForecast) == 0 ? "signature stays" : "signature " + Signed(Game.EndTurnForecast));

@@ -20,6 +20,7 @@
 #orders.hushed { opacity: 0; }
 #log { margin-top: 5px; font-size: 13px; color: rgb(186, 199, 190); white-space: normal; }
 #spacer { flex-grow: 1; }
+.shade { position: absolute; }
 
 #mute { position: absolute; right: 4px; top: 4px; width: 44px; height: 44px; background-color: rgba(0, 0, 0, 0); }
 
@@ -62,13 +63,13 @@
 .blocked { opacity: 0.45; }
 .deadly, .deadly .order-detail, .deadly .choice-detail { color: rgb(255, 142, 112); }
 .primary.deadly { background-color: rgb(150, 46, 28); color: rgb(255, 236, 226); }
-/* Four or more on a phone: End Turn takes a line of its own. */
-#action-row.crowded { flex-wrap: wrap; }
-#action-row.crowded > .action { flex-basis: 20%; }
-#action-row.crowded > .primary { flex-basis: 100%; max-width: none; margin-left: 0; min-height: 48px; }
-.wide #action-row.crowded { flex-wrap: nowrap; }
-.wide #action-row.crowded > .action { flex-basis: 0; }
-.wide #action-row.crowded > .primary { flex-basis: 0; max-width: 210px; margin-left: 6px; min-height: 52px; }
+/* On a phone End Turn keeps a line of its own, always the same size in the same place. */
+#action-row { flex-wrap: wrap; }
+#action-row > .action { flex-basis: 20%; }
+#action-row > .primary { flex-basis: 100%; max-width: none; margin-left: 0; margin-top: 2px; min-height: 48px; }
+.wide #action-row { flex-wrap: nowrap; }
+.wide #action-row > .action { flex-basis: 0; }
+.wide #action-row > .primary { flex-basis: 0; max-width: 210px; margin-left: 6px; margin-top: 0; min-height: 52px; }
 
 /* Orders only this chapter has. Two to a row, each with what it will do. */
 #special { flex-direction: row; flex-wrap: wrap; justify-content: space-between; margin-bottom: 4px; }
@@ -117,8 +118,8 @@
 #tooltip-text { font-size: 13px; color: rgb(222, 229, 222); white-space: normal; -unity-text-align: middle-center; }
 
 #title-layer { justify-content: space-between; padding: 0 28px; }
-#title-name { margin-top: 24%; font-size: 40px; letter-spacing: 7px; -unity-font-definition: url("../Fonts/Marcellus-Regular.ttf"); color: rgb(240, 243, 236); text-shadow: 0 0 22px rgba(0, 0, 0, 0.9); }
-.wide #title-name { margin-top: 9%; font-size: 66px; letter-spacing: 16px; }
+#title-name { margin-top: 38%; font-size: 40px; letter-spacing: 7px; -unity-font-definition: url("../Fonts/Marcellus-Regular.ttf"); color: rgb(240, 243, 236); text-shadow: 0 0 22px rgba(0, 0, 0, 0.9); }
+.wide #title-name { margin-top: 11%; font-size: 66px; letter-spacing: 16px; }
 #title-choices { width: 100%; max-width: 380px; margin-bottom: 44px; }
 .title-choice { min-height: 60px; margin-top: 8px; font-size: 18px; max-width: none; flex-grow: 0; border-bottom-width: 1px; border-color: rgba(214, 178, 122, 0.30); }
 #title-choices > .primary { margin-left: 0; flex-grow: 0; }

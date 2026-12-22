@@ -70,7 +70,7 @@ namespace Aetherdrift
         public static void ToTitle() => Go(() => { FilmSeen = false; EndingFilm.Release(); Campaign = null; Stage = Stage.Title; });
 
         /// <summary>From the title into the game that is already waiting behind it.</summary>
-        public static void Resume() => Stage = Campaign.Game.State.Arrived ? Stage.Play : Stage.Card;
+        public static void Resume() { then ??= () => Stage = Campaign.Game.State.Arrived ? Stage.Play : Stage.Card; }
 
         /// <summary>True once this voyage's ending film has run, or been passed over. The words of the ending wait for it.</summary>
         public static bool FilmSeen { get; private set; }

@@ -53,7 +53,7 @@ namespace Aetherdrift
         {
             Instance = this;
             Application.targetFrameRate = 120;
-            gameObject.AddComponent<SceneHooks>();
+            gameObject.AddComponent<SceneHooks>(); gameObject.AddComponent<TitleView>();
         }
 
         void Start()

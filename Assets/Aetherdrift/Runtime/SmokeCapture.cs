@@ -92,6 +92,7 @@ namespace Aetherdrift
                 finger = Screen.height > Screen.width ? InputSystem.AddDevice<Touchscreen>() : null;
                 mouse = finger == null ? InputSystem.AddDevice<Mouse>() : null;
                 if (Arg("-strip") != null) { yield return Strips(); continue; }
+                if (Arg("-saves") != null) { yield return Saves(); continue; }
                 if (Arg("-disk") is { } disk) { yield return RealSaves(disk); continue; }
                 int ending = Mathf.Max(0, Array.IndexOf(Endings, (Arg("-ending") ?? "ghost").ToLowerInvariant()));
                 if (Arg("-chapter") is { } from)
@@ -255,7 +256,7 @@ namespace Aetherdrift
         {
             int at = order.IndexOf(' '); string id = at < 0 ? order : order.Substring(0, at), target = at < 0 ? "" : order.Substring(at + 1);
             if (id == "end") { yield return Press("end-turn"); yield break; }
-            if (id == "refit") { yield return Clear(); yield return Press("refit"); if (taken.Add("refit")) yield return Shot(prefix + "_refit"); yield return Press("refit-" + target); yield return Press("refit"); yield break; }
+            if (id == "refit") { yield return Clear(); yield return Press("refit"); if (taken.Add("refit")) { yield return new WaitForSeconds(1.6f); yield return Shot(prefix + "_refit"); } yield return Press("refit-" + target); yield return Press("refit"); yield break; }
             if (id == "send")
             {
                 var to = target.Split('>'); yield return Clear(); yield return Press("send"); if (taken.Add("send")) yield return Shot(prefix + "_send");

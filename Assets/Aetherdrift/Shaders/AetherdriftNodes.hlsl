@@ -179,7 +179,8 @@ void Flare_float(float2 uv, float3 tint, float time, out float3 color, out float
     float core = 60.0 * exp(-r * r * 2600.0);
     float halo = 0.75 * exp(-r * 19.0) + 0.055 * exp(-r * 4.4);
     float streak = 0.5 * exp(-abs(p.y) * 190.0) * exp(-abs(p.x) * 3.4);
-    color = tint * (halo * (0.85 + rays * 0.55)) + core + streak * float3(0.65, 0.85, 1.0);
+    float lit = saturate(dot(tint, tint) * 1.2);      // a star veiled by a panel loses its disc as well as its rays
+    color = tint * (halo * (0.85 + rays * 0.55)) + (core + streak * float3(0.65, 0.85, 1.0)) * lit;
     alpha = smoothstep(1.0, 0.7, r);
 }
 

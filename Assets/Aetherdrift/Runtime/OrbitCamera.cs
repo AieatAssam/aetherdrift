@@ -58,10 +58,11 @@ namespace Aetherdrift
         /// Ship and place are always both in the frame, and neither stands behind the other: the view finds the nearest point from which
         /// it holds the two, stepping away until there is one, and swings round when they are in line.
         /// </summary>
-        float Frame(float wide, out Vector3 look, out float swing)
+        float Frame(float wide, float tilt, out Vector3 look, out float swing)
         {
             var ship = vesper.position; swing = 0f;
             look = Vector3.Lerp(ship * .95f, ship - Vector3.ClampMagnitude(ship * .5f, 2.4f), wide);
+            if (Journey.Stage == Stage.Title) { look = ship; return 1f; }       // she has the title to herself
             if (root == null) root = GameRoot.Instance;
             var game = root != null ? root.Game : null;
             if (game == null) return 1f;
@@ -73,7 +74,13 @@ namespace Aetherdrift
                 : string.IsNullOrEmpty(at) && near != null && near.ViewDistance > 0f ? near.ViewDistance / HomeDistance : 1f;
             // The last picture of the voyage: she grows small against what she has decided.
             if (Journey.Stage == Stage.Play && game.State.Outcome == Outcome.Ending) return stand * 1.5f;
-            if (string.IsNullOrEmpty(at)) return stand;
+            var span = hud != null && !GameRoot.Hold && Journey.Stage == Stage.Play ? hud.FreeSpan : new Vector2(0f, 1f);
+            float slope = Mathf.Tan(cam.fieldOfView * .5f * Mathf.Deg2Rad), roof = (1f - 2f * span.x) * slope, floor = (1f - 2f * span.y) * slope;
+            if (string.IsNullOrEmpty(at))
+            {
+                if (Journey.Stage == Stage.Play) look += Lift(ship - look, Quaternion.Euler(pitchGoal, yawGoal, 0), distance * stand * Narrow(cam.aspect), tilt, roof, floor);
+                return stand;
+            }
             var place = view != null && at == ChapterOneContent.Marguerite && marguerite != null ? marguerite.transform.position : root.FocusOf(at);
             var turned = Vector3.Lerp(look, place, Mathf.Lerp(.55f, .22f, wide));
             float half = Mathf.Tan(cam.fieldOfView * .5f * Mathf.Deg2Rad) * cam.aspect, usual = distance * stand * Narrow(cam.aspect);
@@ -91,16 +98,34 @@ namespace Aetherdrift
             }
             var turn = Quaternion.Euler(0, yawGoal + swing, 0); Vector3 right = turn * Vector3.right, ahead = turn * Vector3.forward;
             float xs = Vector3.Dot(ship - turned, right), xp = Vector3.Dot(place - turned, right), zs = Vector3.Dot(ship - turned, ahead), zp = Vector3.Dot(place - turned, ahead);
+            var full = Quaternion.Euler(pitchGoal, yawGoal + swing, 0); float ys = Vector3.Dot(ship - turned, full * Vector3.up), yp = Vector3.Dot(place - turned, full * Vector3.up), lowest = 0f, highest = 0f;
             float own = Mathf.Lerp(3.4f, 5f, wide), its = Mathf.Lerp(2.4f, 4f, wide), most = Mathf.Lerp(2.1f, 1.9f, wide), back = 1f, low = 0f, high = 0f, hers = 0f;
             for (; back <= most; back += .05f)
             {
                 float d = usual * back, room = half * Mathf.Max(4f, d + zs) - own, space = half * Mathf.Max(4f, d + zp) - its;
                 hers = room; low = Mathf.Max(xs - room, xp - space); high = Mathf.Min(xs + room, xp + space);
-                if (low <= high) break;
+                (lowest, highest) = Rise(ys, zs, d, tilt, roof, floor, Spire, Keel); var (pl, ph) = Rise(yp, zp, d, tilt, roof, floor, its * .55f, its * .45f);
+                bool both = Mathf.Max(lowest, pl) <= Mathf.Min(highest, ph);
+                if (both) { lowest = Mathf.Max(lowest, pl); highest = Mathf.Min(highest, ph); }
+                if (low <= high && both) break;
             }
             // Nothing far enough holds both: then as near the place as she can stay whole in the frame. She is never lost.
-            look = turned + right * (low <= high ? Mathf.Clamp(0f, low, high) : hers > 0f ? Mathf.Clamp(xp, xs - hers, xs + hers) : xs);
+            look = turned + right * (low <= high ? Mathf.Clamp(0f, low, high) : hers > 0f ? Mathf.Clamp(xp, xs - hers, xs + hers) : xs)
+                + full * Vector3.up * (lowest <= highest ? Mathf.Clamp(0f, lowest, highest) : highest);
             return stand * Mathf.Min(back, most);
+        }
+
+        const float Spire = 2.7f, Keel = 1.3f;
+
+        /// <summary>How far up the view may be moved, least and most, so that something this tall stays between the panels.</summary>
+        static (float, float) Rise(float y, float z, float d, float tilt, float roof, float floor, float up, float down)
+            => (y + up + d * tilt - roof * Mathf.Max(4f, d + z), y - down + d * tilt - floor * Mathf.Max(4f, d + z));
+
+        /// <summary>The move that brings the ship clear of the panels, or none. If she is taller than the gap her keel stays clear.</summary>
+        static Vector3 Lift(Vector3 ship, Quaternion turn, float d, float tilt, float roof, float floor)
+        {
+            var (least, most) = Rise(Vector3.Dot(ship, turn * Vector3.up), Vector3.Dot(ship, turn * Vector3.forward), d, tilt, roof, floor, Spire, Keel);
+            return turn * Vector3.up * (least <= most ? Mathf.Clamp(0f, least, most) : most);
         }
 
         /// <summary>Sunlit wires against black need more than the screen's own pixels. Draw finer where the screen is coarse, and no finer than a phone can bear.</summary>
@@ -121,7 +146,10 @@ namespace Aetherdrift
             distance = Mathf.Lerp(distance, distanceGoal, k);
             target = Vector3.Lerp(target, targetGoal, k);
             float wide = Mathf.InverseLerp(0.5f, 1.5f, cam.aspect);
-            float reach = Frame(wide, out var look, out float round);
+            // Whatever is being looked at sits in the middle of the space the panels leave.
+            float lens = 2f * Mathf.Tan(cam.fieldOfView * .5f * Mathf.Deg2Rad);
+            float free = hud == null || GameRoot.Hold ? .45f : hud.FreeCentre, tilt = (.5f - free) * lens * Mathf.Lerp(1f, hud != null && hud.CardVisible ? .95f : .55f, wide);
+            float reach = Frame(wide, tilt, out var look, out float round);
             bool over = Journey.Stage == Stage.Play && root != null && root.Game != null && root.Game.State.Outcome == Outcome.Ending;
             // Every move of its own starts as gently as it stops.
             float ease = over ? 4.5f : .62f, dt = Mathf.Clamp(Time.unscaledDeltaTime, 1e-4f, .05f);
@@ -131,10 +159,7 @@ namespace Aetherdrift
                 pull = Mathf.SmoothDamp(pull, reach, ref pullSpeed, ease, Mathf.Infinity, dt); swung = Mathf.SmoothDamp(swung, round, ref swungSpeed, ease, Mathf.Infinity, dt);
             }
             else { focusSpeed = Vector3.zero; pullSpeed = swungSpeed = 0f; }
-            // Whatever is being looked at sits in the middle of the space the panels leave.
-            float lens = 2f * Mathf.Tan(cam.fieldOfView * .5f * Mathf.Deg2Rad);
-            float free = hud == null || GameRoot.Hold ? .45f : hud.FreeCentre;
-            bias = Mathf.SmoothDamp(bias, (.5f - free) * lens * Mathf.Lerp(1f, hud != null && hud.CardVisible ? .95f : .55f, wide), ref biasSpeed, .62f, Mathf.Infinity, dt);
+            bias = Mathf.SmoothDamp(bias, tilt, ref biasSpeed, .62f, Mathf.Infinity, dt);
             // A slow drift so the frame is never dead still. Small enough not to disturb a tap.
             float t = Time.unscaledTime;
             var sway = new Vector2(Mathf.Sin(t * 0.11f) * 0.5f, Mathf.Sin(t * 0.17f) * 0.25f);
