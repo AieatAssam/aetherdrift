@@ -26,6 +26,8 @@ namespace Aetherdrift.EditorTools
         public Color AmbientSky, AmbientEquator, AmbientGround;
         /// <summary>The colour that catches the edge of every hull.</summary>
         public Color Rim;
+        /// <summary>What the sky itself lays on the Vesper, so that she is a silhouette and never a hole. Zero where the gas already does it.</summary>
+        public Vector3 HullFill;
         /// <summary>Thin gas near the camera, three tints, each a dark and a bright. Amount 0 leaves the air clear.</summary>
         public (Color dark, Color bright, float density)[] Gas;
         public int GasPerShell = 7;
@@ -64,7 +66,7 @@ namespace Aetherdrift.EditorTools
                 Name = "rim", Scene = "IndigoRim", Start = "quay_near", SunAt = new Vector2(-4.6f, 14f), KeyFrom = new Vector2(-58f, -98f), Flare = C(.62f, .70f, 1.0f), FlareSize = 130f, Key = C(.88f, .93f, 1f), KeyPower = 6.0f, Bounce = C(.36f, .40f, .66f), BouncePower = .55f, BackFrom = new Vector3(.12f, -.58f, .80f), Back = C(.66f, .76f, 1f), BackPower = 1.7f,
                 AmbientSky = C(.016f, .018f, .050f), AmbientEquator = C(.012f, .013f, .034f), AmbientGround = C(.010f, .009f, .026f), Rim = C(.05f, .06f, .24f), Contrast = 18f, Saturation = 0f,
                 Gas = new[] { (C(.004f, .004f, .020f), C(.05f, .06f, .20f), .035f) }, GasPerShell = 3,
-                Pocket = (C(.004f, .004f, .020f), C(.10f, .11f, .34f), .5f), Dust = C(.80f, .86f, 1f, .30f), Embers = 0, Behind = Backdrop.DeadStar, SunTint = new Vector3(24f, 25f, 28f)
+                Pocket = (C(.004f, .004f, .020f), C(.10f, .11f, .34f), .5f), Dust = C(.80f, .86f, 1f, .30f), Embers = 0, Behind = Backdrop.DeadStar, HullFill = new Vector3(.0056f, .0067f, .0120f), SunTint = new Vector3(24f, 25f, 28f)
             },
             // Chapter 4. Home. Our own Sun, our own galaxy, and what is left of Earth.
             new Look
@@ -72,7 +74,7 @@ namespace Aetherdrift.EditorTools
                 Name = "harbour", Scene = "Harbour", Start = "moons_shadow", Flare = C(1.0f, .86f, .66f), FlareSize = 260f, Key = C(1f, .96f, .90f), KeyPower = 7f, Bounce = C(.52f, .66f, .84f), BouncePower = 1.5f, BounceFrom = new Vector3(.30f, -.62f, -.55f), SkyLevel = .55f, Exposure = .60f, BackFrom = new Vector3(-.42f, -.44f, .79f), Back = C(.62f, .76f, 1f), BackPower = 2.6f,
                 AmbientSky = C(.022f, .021f, .022f), AmbientEquator = C(.020f, .016f, .014f), AmbientGround = C(.024f, .012f, .008f), Rim = C(.16f, .09f, .05f), Contrast = 16f, Saturation = 2f,
                 Gas = new (Color, Color, float)[0], GasPerShell = 0,
-                Pocket = (C(.012f, .010f, .008f), C(.20f, .16f, .12f), .6f), Dust = C(1f, .94f, .86f, .30f), Embers = 20, Behind = Backdrop.Earth, SunTint = new Vector3(27f, 25.6f, 23.5f)
+                Pocket = (C(.012f, .010f, .008f), C(.20f, .16f, .12f), .6f), Dust = C(1f, .94f, .86f, .30f), Embers = 20, Behind = Backdrop.Earth, HullFill = new Vector3(.0105f, .0145f, .0225f), SunTint = new Vector3(27f, 25.6f, 23.5f)
             }
         };
 

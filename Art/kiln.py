@@ -15,6 +15,26 @@ def hoop(M, c, r0, a0, a1, w, d, n=18, mat=PAINT, tone=.7, r=.026, squash=1.):
         for rr in (r0, r0 + w): M.beam(P(rr, a[i], -d / 2), P(rr, a[i], d / 2), r * 1.2, r * 1.2, .002, tone, up=UP, mat=mat)
 
 
+@steady
+def gallery(M, S):
+    """What tells you her size: cabin ports in short rows, no bigger than a face, and the walkway her people used to reach the bridge."""
+    R = M.rng
+    for v0, first, n in ((1.12, .15, 34), (2.78, -.1, 58), (4.55, .2, 48), (9.45, .2, 48), (11.22, -.1, 58), (12.88, .15, 34)):
+        hole = [R.randrange(6, n) for _ in range(3)]
+        for i in range(n):
+            if any(h <= i < h + 3 for h in hole): continue                                    # stairwells and bulkheads
+            p, q = S(first + i * .0625, v0); M.lathe(p + q * .012, p + q * .0255, [(0, .0135), (1, .0115), None, (1, .0085), (.4, .008)], 6, .72, mat=TRIM, wear=1.); M.disc(p + q * .019, q, .0082, 6, .3, 0., mat=GLASS)
+    for side in (1, -1):
+        v0 = 1.62 if side > 0 else 12.38; z = np.linspace(-.05, 3.35, 22); p, q = S(z, np.full(22, v0)); out = np.tile(V(side, 0, 0), (22, 1)); c = p + out * .062 + UP * .01
+        M.sweep(c, np.array([(-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5)]) * (.105, .010), ups=UP, tone=.62, mat=STEEL, wear=1.); M.rail(c + out * .046, UP, .085, .0036, .085, mat=PAINT)
+        for k in range(0, 22, 1 if not LITE else 3): M.beam(p[k] - UP * .055, c[k] + out[k] * .04 - UP * .005, .009, .009, .001, .5, mat=STEEL)
+        for a in (.62, 2.34):                                                                 # doors onto it, each with a lintel
+            d, w = S(a, v0 - side * .24); f = unit(V(0, 0, 1)); M.box(d + w * .016, (.088, .014, .180), .003, .74, up=w, fwd=unit(np.cross(f, w)), mat=PAINT, wear=1.); M.box(d + w * .024, (.062, .012, .150), .002, .30, up=w, fwd=unit(np.cross(f, w)), mat=TRIM)
+        a, w = S(1.55, v0); top, _ = S(1.55, v0 + side * 1.0); a = a + V(side * .118, 0, 0); b = V(top[0] + side * .030, top[1] + .04, 1.55)
+        for e in (-.018, .018): M.beam(a + V(0, .085, e), b + V(0, 0, e), .005, .005, 0, .7, mat=PAINT)
+        for h in np.linspace(.0, 1, 15 if not LITE else 6): r = a + (b - a) * h; M.beam(r - V(0, 0, .018), r + V(0, 0, .018), .004, .004, 0, .7, up=UP, mat=PAINT)
+
+
 def kiln():
     M = Rig(601); M.slim = .075; R = M.rng; O = outward()
     # -- the wreck: bows whole, stern gone to ribs --
@@ -23,6 +43,7 @@ def kiln():
     for v0 in (2.4, 3.45, 10.55, 11.6):                    # her ports, all dark
         for z in np.arange(.0, 3.9, .105): p, n = S(z, v0); M.lathe(p + n * .014, p + n * .030, [(0, .024), (1, .020), None, (1, .016), (.4, .014)], 8, .5, mat=TRIM, wear=.8); M.disc(p + n * .020, n, .0145, 8, .4, 0., mat=GLASS)
     M.text('HESPERIA', S, 3.15, 2.9, .24, 1, .027, .9, PAINT); M.text('HESPERIA', S, 3.15, 11.1, .24, -1, .027, .9, PAINT)
+    gallery(M, S)
     bulkhead(M, S, .72, m, .95, -1, .25); M.tag = 4
     for i, z in enumerate(np.arange(-3.2, .7, .30)):       # frames: bare aft, with decks still hanging between them forward
         n = 64 if not LITE else 24; v = np.linspace(.2 * (i % 3), m - .3 * (i % 2), n); p, nn = S(np.full(n, z), v); k = max(0., (-z - .8) / 2.4); keep = v if k == 0 else v; lo = p[:, 1] < (1.2 - 2.6 * k * R.uniform(.7, 1.1)); run = np.flatnonzero(lo)

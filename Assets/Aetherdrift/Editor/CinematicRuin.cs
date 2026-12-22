@@ -83,11 +83,12 @@ namespace Aetherdrift.EditorTools
         /// How far from the centre the rock still reaches in one direction. The crust came away bed by bed. Each bed breaks along its own small plates, never two along the same line,
         /// so no cliff is taller than a bed or two; between the ledges the rock lies as rubble slopes.
         /// </summary>
-        static float RuinHeight(Vector3 d)
+        static float RuinHeight(Vector3 d, bool fine = false)
         {
             float a = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, Wound), -1, 1)) * Mathf.Rad2Deg; if (a > 88) return 1;
             float b = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, (Wound + WoundEast * .52f - WoundNorth * .10f).normalized), -1, 1)) * Mathf.Rad2Deg; a /= 1.22f; b /= .66f;
             float shared = Rough(d * 2.3f + Vector3.one * 20, 3) * 16 + Rough(d * 7f + Vector3.one * 33, 3) * 5, r = 1;
+            if (fine) { var pit = d - new Vector3(.8753f, -.2122f, .4346f); shared += 8 * Mathf.Exp(-pit.sqrMagnitude / .0036f); }      // from Chapter 4's side a lone pit by the edge reads as a blot
             for (int k = 0; k < BedDepth.Length; k++)
             {
                 var o = Vector3.one * (k * 5.1f + 40); float e = (k < 7 ? Smin(a, b, 5) : a) + shared + Rough(d * 5f + o, 4) * (k < 4 ? 1.6f + k * .5f : 4.5f + k * .6f) + (Plate(d * (13f + k * .7f) + o) * 2.2f + Plate(d * 29f + o) * .9f) * (1 - k * .04f);
@@ -98,8 +99,8 @@ namespace Aetherdrift.EditorTools
             if (open > 0)
             {
                 // Rubble and gullies, finer and finer.
-                float ridge = 0, g = .5f, f = 11; for (int i = 0; i < 5; i++) { ridge += (.25f - Mathf.Abs(Value(d * f + Vector3.one * (i * 9.7f)))) * g; f *= 2.1f; g *= .5f; }
-                r = Mathf.Min(1, r + open * (ridge * .034f - .003f + Rough(d * 34f, 3) * .0060f + Plate(d * 60f) * .0030f));
+                float ridge = 0, g = .5f, f = fine ? 52 : 11, tall = fine ? .0110f : .034f; for (int i = 0; i < 5; i++) { ridge += (.25f - Mathf.Abs(Value(d * f + Vector3.one * (i * 9.7f)))) * g; f *= 2.1f; g *= .5f; }
+                r = Mathf.Min(1, r + open * (ridge * tall - .003f + Rough(d * 34f, 3) * .0060f + Plate(d * 60f) * .0030f));
             }
             return r;
         }

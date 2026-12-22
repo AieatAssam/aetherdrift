@@ -399,7 +399,7 @@ namespace Aetherdrift.EditorTools
             var sockets = Ship(model, "Vesper", hullMat);
             Socketed(model, sockets, amber, plume);
             Set(vesper.AddComponent<VesperView>(), ("hull", hull));
-            Set(vesper.AddComponent<VesperLights>(), ("model", model));
+            Set(vesper.AddComponent<VesperLights>(), ("model", model), ("fill", look.HullFill));
             // Six rows of lamps along her flanks. Chapter 4 puts them out one deck at a time.
             if (look.Name == "harbour")
             {
@@ -584,7 +584,7 @@ namespace Aetherdrift.EditorTools
                     // it stands in front of the Sun, and from everywhere else it has slid aside.
                     var luna = new GameObject("The Moon").transform; luna.position = new Vector3(-9.2f, 5.2f, 50f); const float Radius = 13.5f;
                     var turned = Quaternion.FromToRotation(Wound, new Vector3(.66f, .52f, -.54f)) * Quaternion.Euler(8, 0, 0); var dawn = (look.ToSun * .62f + new Vector3(.62f, .30f, -.46f)).normalized;
-                    var stone = Mat("Broken Moon", Graph("Planet"), m => { m.SetVector("_SunDirection", dawn); m.SetTexture("_Clouds", Tex("CinematicMoon")); m.SetColor("_Grade", new Color(1.25f, 1.18f, 1.10f)); m.SetFloat("_Rings", 0); });
+                    var stone = Mat("Broken Moon", Graph("Planet"), m => { m.SetVector("_SunDirection", dawn); m.SetTexture("_Clouds", Tex("CinematicMoon")); m.SetColor("_Grade", new Color(1.25f, 1.18f, 1.10f)); m.SetFloat("_Rings", -1); });
                     Part(luna, "Broken Moon", Save(BrokenSphere()), stone, default, turned.eulerAngles, Radius);
                     var rng = new System.Random(11); float R(float a, float b) => Mathf.Lerp(a, b, (float)rng.NextDouble());
                     var shards = Enumerable.Range(0, 3).Select(i => Save(Shard(i))).ToArray(); var wound = turned * Wound;
@@ -595,12 +595,8 @@ namespace Aetherdrift.EditorTools
                         var at = drift * Radius * (1.02f + far * 1.5f) + new Vector3(R(-1, 1), R(-1, 1) * .45f, R(-1, 1)) * (1.1f + far * 3.8f);
                         Part(luna, "Moon shard", shards[i % 3], stone, at, new Vector3(R(0, 360), R(0, 360), R(0, 360)), Mathf.Lerp(.05f, 1.5f, Mathf.Pow(R(0, 1), 6f)));
                     }
-                    // Six years on. She fills everything below the ship, her wound breaking the horizon.
-                    var home = Quaternion.Euler(43f, 22f, 0) * Vector3.forward * 360f; var facing = -home.normalized; var right = Vector3.Cross(Vector3.up, home).normalized;
-                    var day = (look.ToSun * .55f + Vector3.up * .60f + facing * .62f - right * .35f).normalized;
-                    var earth = CinematicBuilder.BrokenEarth(sky, 190f, 1f, day, new Color(2.1f, 2.0f, 1.9f), "Harbour");
-                    var ash = earth.Find("Dust").GetComponent<Renderer>().sharedMaterial; ash.SetFloat("_Gain", .85f); ash.SetColor("_SunColor", new Color(1.5f, 1.4f, 1.3f)); EditorUtility.SetDirty(ash);     // a veil, not salt
-                    earth.localPosition = home; earth.localRotation = CinematicBuilder.WoundTowards((facing * .20f + right * .78f + Vector3.up * .60f).normalized, Vector3.up);
+                    DuskGlow(sky);
+                    HomeEarth(sky);
                     break;
             }
         }
@@ -758,7 +754,8 @@ namespace Aetherdrift.EditorTools
                 foreach (var w in layers.Wisps) { block.SetVector("_LayerOffset", w.Offset); w.View.SetPropertyBlock(block); }
                 if (GameObject.Find("Shadow") is { } shade) shade.transform.position = stop != null && stop.NodeId == "quay_middle" ? ship.position : new Vector3(0, -900, 0);
                 if (look.Name == "harbour") RenderSettings.sun.intensity = shot.Item1 == "" || shot.Item1 == "_close" || shot.Item1 == "_portrait" || shot.Item1 == "_at_moons_shadow" ? look.KeyPower * VesperLights.ShadowKey : look.KeyPower;
-                Rooms(shot.Item1 == "_quiet" || look.Name == "harbour" && (shot.Item1 == "" || shot.Item1 == "_close" || shot.Item1 == "_at_moons_shadow") ? .05f : .38f, shot.Item1 == "_losing" ? .55f : 0);
+                VesperLights.Outline(look.HullFill, Vector3.zero, 0f);
+                Rooms(shot.Item1 == "_quiet" || look.Name == "harbour" && (shot.Item1 == "" || shot.Item1 == "_close" || shot.Item1 == "_at_moons_shadow") ? .13f : .38f, shot.Item1 == "_losing" ? .55f : 0);
                 for (int i = 0; i < 3; i++) cam.Render();
                 RenderTexture.active = rt;
                 var t = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);

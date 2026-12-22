@@ -2,7 +2,7 @@
 #include <metal_stdlib>
 using namespace metal;
 
-struct Look { float4 rim, body, deep, veilA, veilB, seed, shape, sun; };   // shape: cover, floor height, haze, pillar stretch
+struct Look { float4 rim, body, deep, veilA, veilB, seed, shape, sun, mute[4]; };   // mute: a direction, and an angle in radians within which cloud is no brighter than the shade round it; w 0 is unused.   shape: cover, floor height, haze, pillar stretch
 struct View { float4 x, y, z; float4 tile; uint4 size; };                  // tile: origin in pixels; size: w, h, samples, mode (0 view, 1 panorama)
 
 static float3 hash3(float3 p) { p = fract(p * float3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
@@ -71,6 +71,7 @@ static float4 march(float3 d, float j, constant Look &L) {
         float3 P = d * a; float e = .0024 * a; float2 h = float2(e, -e);
         float3 N = -normalize(h.xyy * field(P + h.xyy, 7, L) + h.yyx * field(P + h.yyx, 7, L) + h.yxy * field(P + h.yxy, 7, L) + h.xxx * field(P + h.xxx, 7, L));
         float3 l = S - P; float dist = length(l); l /= dist; float lit = light(P + N * .03, l, dist, j, L), nl = dot(N, l), nv = saturate(-dot(N, d));
+        for (int m = 0; m < 4; m++) if (L.mute[m].w > 0) lit = mix(min(lit, .04), lit, smoothstep(L.mute[m].w * .4, L.mute[m].w, acos(clamp(dot(d, L.mute[m].xyz), -1.0, 1.0))));      // a stray tip that caught the star
         float fall = 1 / (.35 + dist * dist * .13), crease = .22 + .78 * saturate(.45 + field(P + N * .22, 3, L) * -2.2), up = saturate(N.y * .5 + .5);
         float stain = saturate(fbm(P * 1.1 + L.seed.xyz + 90, 4) * 1.9 + .55); lit *= mix(.35, 1.0, stain); crease *= mix(.6, 1.0, stain);
         const int K = 44; float dt = .66 / K, inside = 0, lam = saturate(nl * .78 + .22), rimv = pow(1 - nv, 2.5) * saturate(nl + .6) * 2.6, far = saturate((a - 3.2) / 9); far *= far * .8;

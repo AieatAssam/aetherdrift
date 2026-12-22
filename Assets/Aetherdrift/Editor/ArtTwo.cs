@@ -31,7 +31,7 @@ namespace Aetherdrift.EditorTools
             ["CinderHull"] = new Look { Hull = C(.120f, .056f, .036f), Trim = C(.27f, .20f, .13f), Paint = C(.46f, .27f, .075f), Rim = C(.05f, .025f, .01f), Glow = C(15f, 4.1f, .55f), Scale = .55f, Gloss = .82f, Detail = "HullDetail" },
             ["CinderLiner"] = new Look { Hull = C(.30f, .285f, .25f), Trim = C(.26f, .22f, .16f), Paint = C(.055f, .11f, .20f), Rim = C(.05f, .03f, .012f), Glow = C(8f, 4.4f, 1.5f), Scale = .7f, Gloss = .9f, Detail = "HullDetail" },
             ["CinderWarship"] = new Look { Hull = C(.082f, .098f, .078f), Trim = C(.20f, .19f, .17f), Paint = C(.30f, .29f, .25f), Rim = C(.04f, .03f, .014f), Glow = C(10f, 4f, 1f), Scale = .45f, Gloss = .85f, Detail = "HullDetail" },
-            ["KilnWreck"] = new Look { Hull = C(.215f, .235f, .245f), Trim = C(.20f, .17f, .13f), Paint = C(.34f, .085f, .040f), Rim = C(.05f, .03f, .012f), Glow = C(16f, 4.6f, .7f), Scale = .5f, Gloss = .85f, Detail = "HullDetail" },
+            ["KilnWreck"] = new Look { Hull = C(.215f, .235f, .245f), Trim = C(.20f, .17f, .13f), Paint = C(.34f, .085f, .040f), Rim = C(.05f, .03f, .012f), Glow = C(16f, 4.6f, .7f), Scale = .5f, Gloss = .85f, Detail = "Liner" },
             // The Outer Wrecks: the same yards' paint after years in the dark. Nothing on them glows.
             ["WreckLiner"] = new Look { Hull = C(.20f, .20f, .19f), Trim = C(.15f, .135f, .115f), Paint = C(.23f, .235f, .235f), Rim = C(.010f, .013f, .018f), Glow = Color.black, Scale = .9f, Gloss = .72f, Detail = "HullDetail" },
             ["WreckHull"] = new Look { Hull = C(.080f, .088f, .086f), Trim = C(.16f, .14f, .115f), Paint = C(.42f, .41f, .37f), Rim = C(.010f, .013f, .018f), Glow = Color.black, Scale = .8f, Gloss = .74f, Detail = "HullDetail" },
@@ -73,7 +73,7 @@ namespace Aetherdrift.EditorTools
         /// <summary>Import settings for the textures this file adds. Same rules as ProjectBuilder.ImportTextures.</summary>
         public static void ImportTextures()
         {
-            foreach (var name in new[] { "QuayNormal", "QuayMask", "RecordNormal", "RecordMask", "ClothNormal", "ClothMask" })
+            foreach (var name in new[] { "QuayNormal", "QuayMask", "RecordNormal", "RecordMask", "ClothNormal", "ClothMask", "LinerNormal", "LinerMask" })
             {
                 string path = $"{Base}/Textures/{name}.png"; if (!File.Exists(path)) continue;
                 AssetDatabase.ImportAsset(path);

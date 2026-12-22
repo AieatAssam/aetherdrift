@@ -31,7 +31,7 @@ namespace Aetherdrift.EditorTools
 
         static void SetupEndings(IEnumerable<EndingId> films)
         {
-            Directory.CreateDirectory(Gen); AssetDatabase.Refresh(); ShaderUtil.allowAsyncCompilation = false; models.Clear(); lampSets.Clear();
+            Directory.CreateDirectory(Gen); AssetDatabase.Refresh(); ShaderUtil.allowAsyncCompilation = false; models.Clear(); lampSets.Clear(); worlds.Clear(); endDeep = null; endDepths = null;
             foreach (var film in films)
             {
                 random = new System.Random(2308 + (int)film); var s = new Stand(film);
@@ -66,7 +66,7 @@ namespace Aetherdrift.EditorTools
                 var volume = new GameObject("Grade").AddComponent<Volume>(); volume.isGlobal = true; volume.sharedProfile = EndGrade(Film);
                 var ui = new GameObject("Titles"); var doc = ui.AddComponent<UIDocument>(); doc.panelSettings = Panel(); doc.visualTreeAsset = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(Base + "/UI/Prologue.uxml");
                 var d = new GameObject("Ending").AddComponent<EndingDirector>(); d.Ending = Film; d.Main = c; d.Key = key; d.Sets = sets.ToArray(); d.Cues = EndingCues(Film);
-                var p = d.gameObject.AddComponent<EndingPlayer>(); p.Director = d; p.Titles = doc; d.Evaluate(d.Length * .3f, 1600, 1000); EditorSceneManager.SaveScene(scene, EndingScene(Film));
+                var p = d.gameObject.AddComponent<EndingPlayer>(); p.Director = d; p.Titles = doc; EndWorlds(d); d.Evaluate(d.Length * .3f, 1600, 1000); EditorSceneManager.SaveScene(scene, EndingScene(Film));
             }
         }
 
@@ -205,7 +205,7 @@ namespace Aetherdrift.EditorTools
 
         static readonly Dictionary<string, (string file, string coat)[]> Craft = new Dictionary<string, (string, string)[]>
         {
-            ["Vesper"] = new[] { ("Vesper", "VesperHull") }, ["Whisper"] = new[] { ("Whisper", "GuildHull") }, ["Marguerite"] = new[] { ("Marguerite", "MargueriteHull") }, ["Lantern"] = new[] { ("Lantern", "LanternHull") }, [LitRing] = new[] { (LitRing, ArtTwo.Parts["LanternBroken"][0].mat) }
+            ["Vesper"] = new[] { ("Vesper", "VesperHull") }, ["Whisper"] = new[] { ("Whisper", "GuildHull_harbour") }, ["Marguerite"] = new[] { ("Marguerite", "MargueriteHull_harbour") }, ["Lantern"] = new[] { ("Lantern", "LanternHull") }, [LitRing] = new[] { (LitRing, ArtTwo.Parts["LanternBroken"][0].mat) }
         };
 
         /// <summary>One hull with its lamps. lite picks the light mesh, for ships never seen near.</summary>
@@ -234,19 +234,10 @@ namespace Aetherdrift.EditorTools
             random = kept; var m = new Mesh { name = "Motes", indexFormat = IndexFormat.UInt32 }; m.SetVertices(v); m.SetUVs(0, u); m.SetTriangles(t, 0); m.bounds = new Bounds(Vector3.zero, Vector3.one * 9000); return Keep(m, "Motes" + count + ".asset");
         }
 
-        /// <summary>The broken Earth as the Harbour shows it, in this film's sunlight.</summary>
-        static Transform EndEarth(EndingId film, Transform parent, Vector3 at, float radius, Quaternion turn, Vector3 sun, Color light, float embers = 1)
-        {
-            var root = new GameObject("Earth").transform; root.SetParent(parent, false); root.localPosition = at; root.localRotation = turn; root.localScale = Vector3.one * radius;
-            Material Own(string from, string shader) { var src = Had<Material>(from + "Harbour.mat"); return Mat($"End{film}{from}", shader, m => { m.CopyPropertiesFromMaterial(src); m.SetVector("_Sun", sun.normalized); m.SetColor("_SunColor", light); if (m.HasFloat("_Heat")) m.SetFloat("_Heat", src.GetFloat("_Heat") * embers); if (m.HasFloat("_Live")) m.SetFloat("_Live", 0); }); }
-            Part(root, "Globe", Had<Mesh>("RuinGlobe.asset"), Own("Ruin", "Ruin")); Part(root, "Air", Had<Mesh>("RuinAir.asset"), Own("RuinAir", "Shell"), scale: 1.05f); Part(root, "Rubble", Had<Mesh>("RuinRubbleHarbour.asset"), Own("RuinRock", "RuinRock"));
-            Part(root, "Veil", Had<Mesh>("RuinVeilHarbour.asset"), Own("RuinVeil", "RuinVeil")); Part(root, "Dust", Had<Mesh>("RuinDustHarbour.asset"), Own("RuinDust", "RuinDust")); return root;
-        }
-
         /// <summary>What is left of the Earth still has the outline of a world: a thin line of dead grey air all round and a dark hollow where the rest was.</summary>
         static void Rounded(Transform earth, string name, Color limb)
         {
-            Part(earth, "Hollow", Had<Mesh>("RuinAir.asset"), Dark("EndHollow", new Color(.0016f, .0020f, .0030f)), scale: .93f); var air = earth.Find("Air").GetComponent<Renderer>(); var src = air.sharedMaterial;
+            Part(earth, "Hollow", Sphere("RuinAir", 160, 80), Dark("EndHollow", new Color(.0016f, .0020f, .0030f)), scale: .93f); var air = earth.Find("Air").GetComponent<Renderer>(); var src = air.sharedMaterial;
             air.sharedMaterial = Mat(name, "Shell", m => { m.CopyPropertiesFromMaterial(src); m.SetColor("_Color", limb); m.SetColor("_BandColor", Color.black); m.SetFloat("_Scale", .006f); m.SetFloat("_Dusk", .35f); m.SetFloat("_Hole", 0); });
         }
 
@@ -260,7 +251,7 @@ namespace Aetherdrift.EditorTools
         static void GoldAir(Transform earth, string file, float strength)
         {
             foreach (string n in new[] { "Rubble", "Veil", "Dust" }) earth.Find(n).gameObject.SetActive(false); var air = earth.Find("Air").GetComponent<Renderer>(); var src = air.sharedMaterial;
-            air.sharedMaterial = Mat(file, "Shell", m => { m.CopyPropertiesFromMaterial(src); m.SetColor("_Color", new Color(1f, .56f, .22f) * 1.5f * strength); m.SetColor("_BandColor", Color.black); m.SetFloat("_Scale", .010f); m.SetFloat("_Dusk", .20f); });
+            air.sharedMaterial = Mat(file, "Shell", m => { m.CopyPropertiesFromMaterial(src); m.SetColor("_Color", new Color(1f, .56f, .22f) * 1.5f * strength); m.SetColor("_BandColor", Color.black); m.SetFloat("_Scale", .010f); m.SetFloat("_Dusk", .20f); m.SetFloat("_Hole", .85f); });
         }
 
         /// <summary>The Moon with a piece missing. The wound looks along +y.</summary>
@@ -314,7 +305,7 @@ namespace Aetherdrift.EditorTools
         {
             var quad = Had<Mesh>("Quad.asset"); s.Dust(9000, 16, .020f, 1.0f); var w = s.Set("Wreck"); var turn = Quaternion.Euler(-9, 30, 16); Wreck(w, turn); Hull(w, "LanternHeart", "Heart", default, new Vector3(-9, 180, 16), .34f);
             Part(w, "Heart glare", quad, Glare("EndHeartGlare", false, .10f), default, 5f); Part(w, "Heart core", quad, Glare("EndHeartCore", false, 0), default, .42f);
-            EndEarth(EndingId.Ghost, w, new Vector3(-210, -40, 150), 78, WoundTowards(new Vector3(.75f, .55f, -.35f), new Vector3(.1f, .3f, 1)), new Vector3(-.55f, .45f, .80f), new Color(.9f, 1f, 1.2f) * .30f, .55f);
+            EndEarth("Ghost", w, new Vector3(-210, -40, 150), 78, WoundTowards(new Vector3(.75f, .55f, -.35f), new Vector3(.1f, .3f, 1)), new Vector3(-.55f, .45f, .80f), new Color(.9f, 1f, 1.2f) * .30f, .55f);
             var a = s.Set("Ark"); var ship = Ark(a, default, default, 1, "ModuleGhost"); Hull(ship, "Marguerite", "Marguerite", new Vector3(1.75f, -.55f, 1.1f), new Vector3(0, 4, 12), .55f);
             var way = new GameObject("Moon way").transform; way.SetParent(a, false); EndMoon(EndingId.Ghost, way, new Vector3(-330, -205, 60), 240, new Vector3(-1f, -.35f, .1f), Vector3.up, .05f);
         }
@@ -328,10 +319,10 @@ namespace Aetherdrift.EditorTools
             var b = s.Set("Before"); var e = new GameObject("Earth").transform; e.SetParent(b, false); e.localPosition = centre; e.localScale = Vector3.one * 100; e.localRotation = Facing(14f, 41f, new Vector3(-.05f, 1f, -.34f), new Vector3(.15f, .3f, 1f));
             Part(e, "Globe", Had<Mesh>("Globe.asset"), Had<Material>("Earth.mat")); Part(e, "Air", ball, Had<Material>("AtmosphereNear.mat"), scale: 1.010f); Part(b, "Lantern", Had<Mesh>("Lantern.asset"), Had<Material>("LanternHull.mat"), turn: turn, shadows: true); Part(b, "Lantern light", quad, Had<Material>("LanternFlare.mat"), scale: 46);
             var a = s.Set("After"); var l = Wreck(a, turn, LitRing); Hull(l, "LanternHeart", "Heart", default, new Vector3(0, 150, 0), .34f);
-            EndEarth(EndingId.Apex, a, centre, 100, WoundTowards(new Vector3(.62f, .62f, .30f), new Vector3(.3f, .2f, 1f)), new Vector3(-.80f, .30f, -.38f), new Color(1f, .95f, .88f) * 1.6f, 1.6f);
+            EndEarth("Apex", a, centre, 100, WoundTowards(new Vector3(.62f, .62f, .30f), new Vector3(1.06f, -0.08f, 0.01f)), new Vector3(-.80f, .30f, -.38f), new Color(1f, .95f, .88f) * .85f, 1f);
             // The last picture has its own: the wound turned to us, over the shoulder of the ship.
             var way = new GameObject("Last way").transform; way.SetParent(a, false); way.localPosition = new Vector3(1.5f, .8f, -19); var last = new GameObject("Last Earth").transform; last.SetParent(way, false); last.localPosition = new Vector3(.42f, -.66f, 1).normalized * 222;
-            var end = EndEarth(EndingId.Apex, last, default, 100, WoundTowards(new Vector3(.72f, .40f, -.45f), new Vector3(.2f, .8f, .4f)), new Vector3(-.80f, .30f, -.38f), new Color(1f, .95f, .88f) * .75f, 2.6f); Rounded(end, "EndAirLast", new Color(.40f, .52f, .68f) * .95f); foreach (string n in new[] { "Rubble", "Veil", "Dust" }) end.Find(n).gameObject.SetActive(false);
+            var end = EndEarth("ApexLast", last, default, 100, WoundTowards(new Vector3(.72f, .40f, -.45f), new Vector3(.65f, -.63f, -.16f)), new Vector3(-.80f, .30f, -.38f), new Color(1f, .95f, .88f) * .85f, 1f); Rounded(end, "EndAirLast", new Color(.20f, .42f, .86f) * .80f); foreach (string n in new[] { "Rubble", "Veil", "Dust" }) end.Find(n).gameObject.SetActive(false);
             var ship = Ark(a, EndingApex.ShipAt, EndingApex.ShipTurn, EndingApex.ShipSize, "ModuleApex"); Hull(ship, "Marguerite", "Marguerite", new Vector3(-1.75f, -.55f, 1.1f), new Vector3(0, 4, -12), .55f, lamps: HullLamps("Marguerite", 4, Warm, .03f, 3f));
             Bead(ship, "Bow lamp", new Vector3(.22f, .48f, 4.3f), .11f, 2.6f); Bead(ship, "Chapel lamp", new Vector3(.62f, .62f, 1.0f), .11f, 2.6f);
             var bolt = new Lights(); for (int i = 0; i < 700; i++) { float z = i < 260 ? Mathf.Lerp(.4f, 5f, i / 260f) : 5f + Mathf.Pow((i - 260) / 440f, 1.6f) * 110f; bolt.Add(new Vector3(0, i < 260 ? 1.52f : 1.42f, z), new Color(.75f, .9f, 1.1f), i < 260 ? .10f : .16f, 7f, i / 700f, -1, 0, 1.6f); }
@@ -361,7 +352,7 @@ namespace Aetherdrift.EditorTools
         static void Broker(Stand s)
         {
             var quad = Had<Mesh>("Quad.asset"); s.Dust(9000, 30, .030f, 1.0f);
-            var sky = s.Set("Sky"); EndEarth(EndingId.Broker, sky, new Vector3(-270, -215, -560), 170, WoundTowards(new Vector3(.05f, .80f, .60f), new Vector3(1, .1f, .1f)), EndingBroker.SunBehind, new Color(1f, .86f, .68f) * 1.5f, .22f); GoldAir(sky.Find("Earth"), "EndAirBroker", 1.0f);
+            var sky = s.Set("Sky"); EndEarth("Broker", sky, new Vector3(-270, -215, -560), 170, WoundTowards(new Vector3(.05f, .80f, .60f), new Vector3(1, .1f, .1f)), EndingBroker.SunBehind, new Color(1f, .86f, .68f) * 1.5f, .22f); GoldAir(sky.Find("Earth"), "EndAirBroker", 1.0f);
             EndMoon(EndingId.Broker, sky, EndingBroker.SunBehind * 900 + new Vector3(20, -118, 0), 150, new Vector3(.1f, .05f, -1f), Vector3.up, .02f); Part(sky, "Sun", quad, Glare("EndSun", false, .7f, 2f), EndingBroker.SunBehind * 2600, 1500);
             var ship = s.Set("Ship"); var near = Ark(ship, EndingBroker.ShipAt, EndingBroker.ShipTurn, 1, "ModuleBroker").Find("Vesper").GetComponent<EndingShip>(); near.Skins = near.Skins.Append(Part(near.transform, "Carving", Calm(Windowed("VesperSpire")), near.Skins[0].sharedMaterial, shadows: true).GetComponent<Renderer>()).ToArray();
             GuildFleet(s.Set("Guild"), false, (new Vector3(-9, 1.5f, 3), new Vector3(3, 70, -6), 1.7f), (new Vector3(-3.4f, -1.6f, -2), new Vector3(-2, 96, 5), 1.9f), (new Vector3(1.5f, 2.6f, 7), new Vector3(4, 120, 3), 1.8f), (new Vector3(6.5f, .4f, 1), new Vector3(0, 78, -4), 2.0f), (new Vector3(10, 3.6f, 10), new Vector3(-4, 102, 8), 1.7f), (new Vector3(-6, 5.2f, 13), new Vector3(2, 84, 0), 1.7f));
@@ -382,7 +373,7 @@ namespace Aetherdrift.EditorTools
             Bead(answer, "Far lamp", default, .5f, 4.4f); Part(answer, "Far glow", quad, Glare("EndFarGlow", false, .05f, .05f), default, 26);
 
             // The morning, arranged for one picture: the line leads from the nearest hull past everybody to the Sun.
-            var dawn = s.Set("Morning"); EndEarth(EndingId.Broker, dawn, new Vector3(-268, -385, -600), 350, WoundTowards(new Vector3(.10f, .50f, .80f), new Vector3(1, .1f, .1f)), EndingBroker.SunBehind, new Color(1f, .86f, .68f) * 1.5f, .22f); GoldAir(dawn.Find("Earth"), "EndAirDawn", 1.7f); static Vector3 Way(float r, float f, float pitch, float roll) => new Vector3(pitch, Mathf.Atan2(-r, -f) * Mathf.Rad2Deg, roll);
+            var dawn = s.Set("Morning"); EndEarth("BrokerDawn", dawn, new Vector3(-268, -385, -600), 350, WoundTowards(new Vector3(.10f, .50f, .80f), new Vector3(1, .1f, .1f)), EndingBroker.SunBehind, new Color(1f, .86f, .68f) * 1.5f, .22f); GoldAir(dawn.Find("Earth"), "EndAirDawn", 1.7f); static Vector3 Way(float r, float f, float pitch, float roll) => new Vector3(pitch, Mathf.Atan2(-r, -f) * Mathf.Rad2Deg, roll);
             var morning = Ark(dawn, E(-1.6f, -2.0f, 27), Way(1, .42f, -2, 3), 1, "ModuleBroker");
             GuildFleet(Group(dawn, "Guild"), true, (E(-4.6f, -2.9f, 15), Way(.75f, 1, -4, -9), 1.6f), (E(-9.6f, 2.0f, 21), Way(.6f, 1, -3, 5), 1.6f), (E(-17, -.8f, 36), Way(.8f, 1, 0, -4), 1.7f));
             CinderFleet(Group(dawn, "Cinder"), ("CinderCrucible", E(7.6f, -3.1f, 18.5f), Way(1, .5f, 2, -4), 1.1f, false), ("CinderCrow", E(5.0f, -3.1f, 12.5f), Way(.6f, 1, -3, 8), .8f, false), ("CinderCrow", E(17, -.6f, 36), Way(1, .8f, 0, 6), .9f, true));
@@ -417,7 +408,7 @@ namespace Aetherdrift.EditorTools
         static void Judas(Stand s)
         {
             var quad = Had<Mesh>("Quad.asset"); s.Dust(9000, 26, .024f, 1.1f);
-            var sky = s.Set("Sky"); EndEarth(EndingId.Judas, sky, new Vector3(330, -190, -880), 105, WoundTowards(new Vector3(.62f, .42f, .66f), new Vector3(.2f, .9f, .1f)), EndingJudas.SunFrom, new Color(1f, .90f, .78f) * 1.6f); Rounded(sky.Find("Earth"), "EndAirJudas", new Color(.42f, .52f, .66f) * .75f); foreach (string n in new[] { "Rubble", "Veil", "Dust" }) sky.Find("Earth").Find(n).gameObject.SetActive(false);
+            var sky = s.Set("Sky"); EndEarth("Judas", sky, new Vector3(330, -190, -880), 105, WoundTowards(new Vector3(.25f, -.30f, .92f), new Vector3(0.52f, -0.66f, -0.56f)), EndingJudas.SunFrom, new Color(1f, .90f, .78f) * 2f); Rounded(sky.Find("Earth"), "EndAirJudas", new Color(.24f, .42f, .74f) * .30f); foreach (string n in new[] { "Rubble", "Veil", "Dust" }) sky.Find("Earth").Find(n).gameObject.SetActive(false);
             EndMoon(EndingId.Judas, sky, new Vector3(760, 330, -900), 120, new Vector3(-.5f, .3f, .8f), Vector3.up, .02f);
             // Her stern is the black edge at the bottom of the frame. The eye stands on her aft deck.
             var stern = s.Set("Stern"); Hull(stern, "Vesper", "Vesper", new Vector3(0, .79f, 3.6f), default, 1);

@@ -19,6 +19,9 @@ namespace Aetherdrift
         ParticleSystem[] dust = new ParticleSystem[0];
         /// <summary>The place whose lamps are out because something is looking at it, or "".</summary>
         public static string LookedPlace { get; private set; } = "";
+        /// <summary>How brightly the Lantern burns, 0 dark to 1, and where it hangs. VesperLights lays it along her edges.</summary>
+        public static float LanternGlow { get; private set; }
+        public static Vector3 LanternAt { get; private set; }
         float looked; Vector3 lookedAt, lookSlide, shadowSlide; bool placed;
         GameRoot root;
 
@@ -31,7 +34,7 @@ namespace Aetherdrift
             if (refinery != null) { banked = refinery.Find("Banked"); running = refinery.Find("Running"); }
             if (Get("The Lantern") is { } wreck) lantern = wreck.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Light");
             if (lantern != null) { lanternLamps = lantern.GetComponentsInChildren<Light>(true); lanternFull = lanternLamps.Select(l => l.intensity).ToArray(); }
-            dust = FindObjectsByType<ParticleSystem>().Where(p => p.name == "Dust" || p.name == "Embers").ToArray(); LookedPlace = ""; Shader.SetGlobalFloat(LookedOn, 0f);
+            dust = FindObjectsByType<ParticleSystem>().Where(p => p.name == "Dust" || p.name == "Embers").ToArray(); LookedPlace = ""; Shader.SetGlobalFloat(LookedOn, 0f); LanternGlow = 0f; if (lantern != null) LanternAt = lantern.position;
             root.Changed += Refresh; Refresh();
         }
 
@@ -42,6 +45,9 @@ namespace Aetherdrift
             if (!found.ContainsKey(t.name)) found[t.name] = t;
             foreach (Transform child in t) Collect(child);
         }
+
+        /// <summary>Lit at all, it is a quarter bright.</summary>
+        public static float LanternShare(float light) => Mathf.Lerp(.25f, 1f, light);
 
         static void On(Transform t, bool on) { if (t != null && t.gameObject.activeSelf != on) t.gameObject.SetActive(on); }
 
@@ -54,7 +60,8 @@ namespace Aetherdrift
             On(shadow, g.Shadow != null);
             var apex = g.Finale as ApexChapter; var ghost = g.Finale as GhostChapter; var mesh = g.Finale as BrokerChapter;
             On(lantern, apex != null && apex.LanternLit);
-            if (apex != null) for (int i = 0; i < lanternLamps.Length; i++) lanternLamps[i].intensity = lanternFull[i] * Mathf.Lerp(.25f, 1f, apex.LanternLight / (float)Mathf.Max(1, g.Chapter.Finale.Apex.LightMax));
+            LanternGlow = lantern != null && apex != null && apex.LanternLit ? LanternShare(apex.LanternLight / (float)Mathf.Max(1, g.Chapter.Finale.Apex.LightMax)) : 0f;
+            if (apex != null) for (int i = 0; i < lanternLamps.Length; i++) lanternLamps[i].intensity = lanternFull[i] * LanternGlow;
             int deck = 0;
             foreach (var pair in found)
             {

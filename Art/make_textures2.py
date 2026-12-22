@@ -2,6 +2,7 @@
 Run: Blender -b --factory-startup -P Art/make_textures2.py [-- name ...]
   Quay*    the Lamplighters' stone at dock scale: pour lines, hairline cracks, salt pitting
   Record*  the same stone, carved: ships counted in strokes, four and four
+  Liner*   a big liner's side: long plates in even strakes, dished a little between her frames; the small things gather at two hatches
   Cloth*   the Choir's shroud: coarse twill, creases, hand-sewn seams
 """
 import os, math
@@ -21,6 +22,27 @@ def stone(N, seed):
     y = np.arange(N)[:, None] / N; w = noise(N, 2., seed + 7, 0, 5.); pour = np.abs(np.sin(np.pi * (7 * y + w * .35))); lift = ss(0, .035, pour)      # where one day's pour met the next
     H = lift * .9 - crack * 1.5 - pits * .8 - big * 2.2 + noise(N, 1.9, seed + 8, 3) * 6 + noise(N, .8, seed + 9, 40) * .55; cav = np.clip(1 - (1 - lift) * .35 - crack * .75 - pits * .35 - big * .5, 0, 1)
     tone = np.clip(.5 + (np.floor(7 * y + w * .35) * 2.39 % 1 - .5) * .22 + (noise(N, 1.7, seed + 10, 1) - .5) * .75, 0, 1); return H, cav, tone, np.clip(noise(N, 1.2, seed + 11, 1) * .7 + pits * .3, 0, 1), np.clip(crack * .8 + big * .7, 0, 1)
+
+
+def liner(N=2048, seed=61):
+    R = random.Random(seed); H = np.zeros((N, N)); tone = np.full((N, N), .5); rough = np.full((N, N), .5); edge = np.zeros((N, N)); cav = np.ones((N, N)); Y, X = np.mgrid[0:N, 0:N].astype(float); wrap = lambda a: (a + N / 2) % N - N / 2
+    strakes = [0, 560, 1130, 1590, N]                      # four strakes, two butts in each: ten plates where the common hull has sixty
+    for k in range(4):
+        y0, y1 = strakes[k], strakes[k + 1]; a = R.uniform(0, N); cuts = [a, a + N * R.uniform(.42, .58)] if k != 2 else [a]; lift = (0, .5, -.1, .4)[k]
+        for i, x0 in enumerate(cuts):
+            w = (cuts[(i + 1) % len(cuts)] - x0) % N or N; u = (X - x0) % N; s = (Y >= y0) & (Y < y1) & (u < w); d = np.minimum(np.minimum(u, w - u), np.minimum(Y - y0, y1 - Y)); g = ss(2., 6.5, d); t = R.gauss(.5, .11)
+            riv = np.zeros((N, N))
+            for q, r in ((np.minimum(Y - y0, y1 - Y), u), (np.minimum(u, w - u), Y - y0)): riv = np.maximum(riv, ss(3.4, 2., np.hypot(q - 17, (r + 11) % 22 - 11)))
+            H = np.where(s, lift + g * 2.6 + riv * .55, H); cav = np.where(s, .25 + .75 * g, cav); tone = np.where(s, t, tone); rough = np.where(s, R.uniform(.35, .6), rough); edge = np.where(s, np.exp(-np.maximum(d - 5, 0) / 13.) * g, edge)
+    H -= .45 * np.cos(X / N * 2 * math.pi * 7) ** 8        # plating sinks a little between frames, and shows where they stand
+    def box(cx, cy, hx, hy, r, up, dt=0., bev=4.):
+        nonlocal H, cav, tone, edge; q = sdbox(wrap(X - cx), wrap(Y - cy), 0, 0, hx, hy, r); k = ss(bev, -bev, q); H = H + up * k; cav = np.minimum(cav, 1 - .55 * np.exp(-np.abs(q) / 2.6) - .20 * k * (up < 0)); tone = tone + dt * k; edge = np.maximum(edge, np.exp(-np.abs(q + 3) / 3.5) * .8); return q, k
+    for cx, cy in ((520, 860), (1480, 300)):               # a hatch and what a crew needs beside it
+        box(cx, cy, 96, 122, 16, .8, .05); q, _ = box(cx, cy, 62, 88, 26, .5, .14); H -= 1.3 * np.exp(-(q / 2.) ** 2); [box(cx - 66, cy + v, 9, 14, 3, 1.) for v in (-50, 50)]; box(cx + 38, cy, 5, 20, 3, 1.1, 0, 2.)
+        for j in range(5): box(cx, cy + 142 + j * 20, 26, 3.2, 3, 1.2, 0, 2.)
+        q, k = box(cx + 178, cy - 58, 56, 40, 6, -.9, -.08); H += k * 1.5 * (np.abs((wrap(Y - cy) / 12.) % 1 - .5) * 2 - .5); box(cx + 160, cy + 46, 30, 30, 5, .8, .06); box(cx + 222, cy + 40, 18, 24, 4, .8, -.05); box(cx - 150, cy - 30, 26, 46, 6, .7, .04); box(cx + 40, cy - 150, 118, 4.5, 4, 1., 0, 2.5)
+    H += noise(N, 1.9, 62, 3) * 7; tone += (noise(N, 1.7, 63, 1) - .5) * .20; nx, ny, nz = normals(H, .52); wide = blur(cav, 9)
+    save('LinerNormal', nx, ny, nz, cav); save('LinerMask', np.clip(tone, 0, 1), np.clip(rough + (noise(N, 1.3, 64, 2) - .5) * .3, 0, 1), np.clip(edge, 0, 1), np.clip(1 - (1 - wide) * 2., 0, 1) * (.5 + .5 * cav))
 
 
 def quay(N=1024): H, c, t, r, e = stone(N, 141); nx, ny, nz = normals(H, .5); save('QuayNormal', nx, ny, nz, c); save('QuayMask', t, r, e, np.clip(blur(c, 5) * 1.05, 0, 1))
@@ -64,5 +86,5 @@ def cloth(N=1024):
     H = weave * 1.1 + slub * 1.2 - crease * 2.6 + soft * 26 - seam * 5 - st * 1.6; c = np.clip(1 - (1 - weave) * .35 - crease * .3 - seam * .6 - st * .3, 0, 1); nx, ny, nz = normals(H, .42); save('ClothNormal', nx, ny, nz, c); save('ClothMask', np.clip(.25 + soft * .5 + slub * .2, 0, 1), np.clip(.4 + slub * .3, 0, 1), np.clip(slub * .4 - .1, 0, 1), np.clip(blur(c, 3) * 1.05, 0, 1))
 
 
-for f in (quay, record, cloth):
+for f in (quay, record, cloth, liner):
     if not only or any(n.lower().startswith(f.__name__) for n in only): f()

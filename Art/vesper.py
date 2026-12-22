@@ -35,20 +35,23 @@ def flying(M, a, b, z, t=.05):
 
 
 def fin(M, z0, y0, h, l):
-    """Keel blade: open frame with ribs and radiator tubes showing aft, armoured leading edge."""
-    X, Y = V(0, 0, 1), V(0, -1, 0); R = M.rng; o = V(0, y0, z0); le = lambda f: l * (.55 - .62 * f ** 1.35); te = lambda f: -l * (.52 + .16 * f ** 1.5); fs = np.linspace(0, 1, 12)
-    out = [(te(f), h * f) for f in fs] + [(le(f), h * f) for f in fs[::-1]]; tp = lambda p: 1 - .62 * p[:, 1] / h; holes = []
-    for k in range(6):                                     # bays between the ribs
-        f0, f1 = (k + .16) / 6.4, (k + .84) / 6.4; c = lambda f: te(f) + (le(f) - te(f)) * .74; holes.append([(te(f0) + l * .07, h * f0), (c(f0) - l * .03, h * f0), (c(f1) - l * .03, h * f1), (te(f1) + l * .07, h * f1)])
-    M.extrude(out, o, X, Y, .11, .008, .45, holes, mat=COAT, wear=1., taper=tp)
-    for k, q in enumerate(holes):                          # cooling tubes strung across each open bay
-        q = np.array(q); th = .11 * (1 - .62 * q[:, 1].mean() / h)
+    """Keel blade: a closed, plain radiator with a pale leading edge. Seen small and against black, so nothing on it may let the sky through or break up its outline."""
+    keep, M.rng = M.rng, random.Random(int(h * 1000))
+    X, Y = V(0, 0, 1), V(0, -1, 0); o = V(0, y0, z0); le = lambda f: l * (.55 - .62 * f ** 1.35); te = lambda f: -l * (.52 + .16 * f ** 1.5); fs = np.linspace(0, 1, 16); D = .11
+    out = [(te(f), h * f) for f in fs] + [(le(f), h * f) for f in fs[::-1]]; tp = lambda p: 1 - .62 * p[:, 1] / h; th = lambda f: D / 2 * (1 - .62 * f)
+    # Two radiator panels a side, sunk between a middle spar and the frame: five broad louvres each, in the same coat, so far away they are only a tone.
+    M.extrude(out, o, X, Y, D * .72, .006, .62, mat=COAT, wear=.15, taper=tp); mid = lambda f: te(f) + (le(f) - te(f)) * .40; holes = []
+    for a, b in ((lambda f: te(f) + l * .06, lambda f: mid(f) - l * .035), (lambda f: mid(f) + l * .035, lambda f: te(f) + (le(f) - te(f)) * .80)):
+        f0, f1 = .07, .90; fr = np.linspace(f0, f1, 9); holes.append([(a(f), h * f) for f in fr] + [(b(f), h * f) for f in fr[::-1]])
         for s in (1, -1):
-            for j in range(4): t = (j + (.3 if s > 0 else .7)) / 4; a = q[0] + (q[3] - q[0]) * t; b = q[1] + (q[2] - q[1]) * t; w = lambda p: o + X * p[0] + Y * p[1] + V(s * th * .22, 0, 0); M.tubes(np.array([w(a), w(b)]), .0075 * h ** .5, 6, tone=.6, mat=BURNT, cap=False)
-    for f in np.linspace(.0, .94, 7):                      # rib flanges stand proud of the skin
-        for s in (1, -1): th = .055 * (1 - .62 * f); M.beam(o + X * (te(f) - .01) + Y * h * f + V(s * th, 0, 0), o + X * (le(f) - l * .10) + Y * h * f + V(s * th, 0, 0), .016, .026, .003, .6, up=V(1, 0, 0), mat=TRIM, wear=1.)
-    p = np.array([o + X * (le(f) + .004) + Y * h * f for f in fs]); M.sweep(p, np.array([(-.5, -.5), (.5, -.5), (.18, .7), (-.18, .7)]) * (.125, .05), ups=V(0, 0, 1), scale=np.linspace(1, .42, 12), tone=.6, mat=STEEL, wear=1.)
-    M.lathe(o + Y * (h - .03) + X * (te(1) + .02), o + Y * (h - .03) + X * (le(1) + .05), [(0, .005), (.15, .022), (.8, .022), (1, .004)], 10, .5, mat=TRIM); M.socket('nav', o + Y * (h + .015) + X * (te(1) + le(1)) / 2, .026)
+            for j in range(5):
+                f = f0 + (f1 - f0) * (j + .5) / 5; w = h * (f1 - f0) / 5 * .80; t = th(f) * .74; p, q = o + X * a(f) + Y * h * f + V(s * t, 0, 0), o + X * b(f) + Y * h * f + V(s * t, 0, 0)
+                M.beam(p, q, w, .010, .003, .56, up=V(s, 0, .0) + Y * -.10, mat=COAT, wear=.10)
+    M.extrude(out, o, X, Y, D, .008, .55, holes, mat=COAT, wear=.45, taper=tp)
+    # One unbroken pale strip down the leading edge and round the tip.
+    p = np.array([o + X * (le(f) - l * .012) + Y * h * f for f in np.linspace(0, 1, 28)]); M.sweep(p, np.array([(-.5, -.5), (.5, -.5), (.5, .1), (.2, .7), (-.2, .7), (-.5, .1)]) * (D * 1.16, .055), ups=X, scale=np.linspace(1, .46, 28), tone=.90, mat=PAINT, wear=1.)
+    p = np.array([o + X * x + Y * (h * .995) for x in np.linspace(le(1), te(1) - l * .01, 8)]); M.sweep(p, np.array([(-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5)]) * (D * .50, .026), ups=Y, tone=.50, mat=PAINT, wear=.2)
+    M.socket('nav', o + Y * (h + .015) + X * (te(1) + le(1)) / 2, .026); M.rng = keep
 
 
 def vesper():

@@ -7,6 +7,7 @@ let A = CommandLine.arguments; let dev = MTLCreateSystemDefaultDevice()!, q = de
 let lib = try dev.makeLibrary(source: String(contentsOfFile: A[1], encoding: .utf8), options: nil); let pipe = try dev.makeComputePipelineState(function: lib.makeFunction(name: "sky")!)
 let all = try JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: A[2]))) as! [String: [String: [Double]]]; let j = all[A[3]]!
 var look = [SIMD4<Float>](); for k in ["rim", "body", "deep", "veilA", "veilB", "seed", "shape", "sun"] { let v = j[k]!.map(Float.init); look.append(SIMD4(v[0], v[1], v[2], v.count > 3 ? v[3] : 0)) }
+let mute = (j["mute"] ?? []).map(Float.init); for i in 0..<4 { look.append(i * 4 + 3 < mute.count ? SIMD4(simd_normalize(SIMD3(mute[i * 4], mute[i * 4 + 1], mute[i * 4 + 2])), mute[i * 4 + 3]) : SIMD4(0, 0, 0, 0)) }      // optional: x, y, z, radius of each place to leave dark
 struct View { var x = SIMD4<Float>(), y = SIMD4<Float>(), z = SIMD4<Float>(), tile = SIMD4<Float>(); var size = SIMD4<UInt32>() }
 func render(_ w: Int, _ h: Int, _ v0: View, _ emit: (Int, Int, Int, Int, UnsafePointer<SIMD4<Float>>) -> Void) {
     let T = 128, buf = dev.makeBuffer(length: T * T * 16, options: .storageModeShared)!

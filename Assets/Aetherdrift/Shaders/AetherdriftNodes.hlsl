@@ -11,7 +11,9 @@ float _SweepLevel;
 float4 _Looked; float _LookedOn;
 // Set by VesperLights. Lit: share of rooms with a lamp on, how far the dark has come from the stern (1 = all of her), brightness, 1 when in use.
 float4x4 _VesperHull;
-float4 _VesperBox, _VesperLit, _VesperDecksA, _VesperDecksB;
+float4 _VesperBox, _VesperLit, _VesperDecksA, _VesperDecksB;      // DecksB.z: 1 while somebody still keeps watch in the cathedral, whatever the decks do
+// What finds her outline where no star reaches her. Fill: the sky's own light. Lamp: where the Lantern stands, and how bright it is.
+float4 _VesperFill, _VesperLamp;
 
 float AD_Hash(float2 p)
 {
@@ -30,8 +32,24 @@ float AD_Rooms(float3 positionWS)
     float room = AD_Hash(cell + 3.7), lit = smoothstep(room, room + 0.05, _VesperLit.x * 1.05);
     float along = p.z / _VesperBox.z * 0.5 + 0.5;
     lit *= smoothstep(-0.02, 0.05, along - _VesperLit.y * 1.08 + (room - 0.5) * 0.12);
-    int deck = clamp((int)floor((4.9 - p.z) / 1.55), 0, 5);
-    return lit * (deck < 4 ? _VesperDecksA[deck] : _VesperDecksB[deck - 4]) * _VesperLit.z * lerp(0.7, 1.25, AD_Hash(cell + 91.3));
+    int deck = clamp((int)floor((4.9 - p.z) / 1.55), 0, 5); float on = deck < 4 ? _VesperDecksA[deck] : _VesperDecksB[deck - 4];
+    return lit * max(on, _VesperDecksB.z * step(0.95, p.y)) * _VesperLit.z * lerp(0.7, 1.25, AD_Hash(cell + 91.3));
+}
+
+// The light that keeps the Vesper from vanishing against a black sky. n is the smooth normal; edge is the baked edge wear, so every ridge, rib and
+// cornice that faces the Lantern draws a line. It stays under the bloom threshold, or a phone would see only sparkle.
+float3 AD_Outline(float3 positionWS, float3 n, float3 view, float ao, float tone, float edge, bool painted)
+{
+    if (_VesperLit.w < 0.5) return 0.0;
+    float3 p = mul(_VesperHull, float4(positionWS, 1.0)).xyz, past = saturate((abs(p) - float3(2.4, 4.4, 8.0)) / float3(0.8, 1.0, 1.5)); float hers = saturate(1.0 - dot(past, 1.0)); if (hers <= 0.0) return 0.0;
+    edge = lerp(edge, 0.3, saturate(fwidth(edge) * 1.2));       // finer than a pixel, a line is only a tone
+    float graze = 1.0 - saturate(dot(n, view)), up = n.y * 0.5 + 0.5; graze *= graze * graze;
+    float3 light = _VesperFill.rgb * ((0.45 + 0.55 * up) * (0.55 + 0.9 * tone) * 1.35 + graze * 9.0 * up + edge * (0.8 + 2.2 * up * up));
+    float3 to = _VesperLamp.xyz - positionWS; float facing = dot(n, to) * rsqrt(max(dot(to, to), 1e-4));
+    light += float3(0.60, 0.79, 1.0) * _VesperLamp.w * (graze * 1.5 * smoothstep(-0.35, 0.55, facing) + saturate(facing) * (0.20 + 0.20 * tone + 0.75 * edge));
+    // Her keel blades hang against nothing: a plain body just above the sky, and the pale strip down each leading edge.
+    if (p.y < -0.75) light += _VesperFill.rgb * (painted ? min(22.0, 0.28 / max(_VesperFill.b, 1e-4)) : 1.6);
+    return light * (0.50 + 0.50 * ao) * hers;
 }
 
 float AD_Noise(float2 p)
@@ -149,6 +167,7 @@ void Hull_float(float3 positionOS, float3 positionWS, float3 normalWS, float3 vi
     float3 off = positionWS - _Looked.xyz; float wander = AD_Noise(positionWS.xz * 0.35 + _Time.y * 0.11) + AD_Noise(positionWS.xy * 0.9 - _Time.y * 0.07) * 0.5 - 0.75;
     float hush = _LookedOn * smoothstep(_Looked.w, _Looked.w * 0.45, length(off) + wander * 3.0);
     baseColor = lerp(baseColor, dot(baseColor, 0.333) * float3(0.24, 0.28, 0.33), hush); metallic *= 1.0 - 0.7 * hush; emission *= 1.0 - hush;
+    if (id != 7) emission += AD_Outline(positionWS, n, viewWS, ao, tone, wear, id == 4) * (1.0 - 0.5 * hush);     // the lamps go out; her shape does not
 }
 
 // A small lamp and the glow around it, drawn on a sphere so it looks the same from everywhere.
@@ -193,7 +212,7 @@ void Planet_float(float3 positionOS, float3 normalWS, float3 viewWS, float3 sun,
     float u = atan2(p.z, p.x) * 0.15915494, u2 = frac(u + 0.5) - 0.5, v = asin(clamp(p.y, -1.0, 1.0)) * 0.31830989 + 0.5;
     float2 uvA = float2(frac(u), v), uvB = float2(u2, v); float2 uv = fwidth(uvA.x) < fwidth(uvB.x) ? uvA : uvB;
     float3 ground = SAMPLE_TEXTURE2D_GRAD(clouds.tex, clouds.samplerstate, uv, float2(min(abs(ddx(uvA.x)), abs(ddx(uvB.x))), ddx(v)), float2(min(abs(ddy(uvA.x)), abs(ddy(uvB.x))), ddy(v))).rgb;
-    float3 n = normalize(normalWS);
+    float3 n = normalize(normalWS); float home = saturate(-rings); rings = max(rings, 0.0);      // rings below zero: our own Moon, its night side lit by the Earth
     if (rings < 0.5)
     {
         // Airless ground: the map holds slopes in red and green, brightness in blue.
@@ -216,6 +235,7 @@ void Planet_float(float3 positionOS, float3 normalWS, float3 viewWS, float3 sun,
     color = ground * ground * light * limb * grade;
     color += air * float3(0.36, 0.72, 0.60) * 0.8 * rings + float3(1.0, 0.36, 0.14) * smoothstep(0.14, 0.0, abs(nl - 0.02)) * pow(1.0 - nv, 1.5) * 0.16 * rings;
     color += ground * lerp(float3(0.012, 0.011, 0.012), float3(0.010, 0.030, 0.024), rings);   // the far side, by the light of the nebula
+    color += ground * (0.35 + 0.65 * ground) * float3(0.040, 0.054, 0.076) * home * (0.30 + 0.70 * saturate(dot(n, float3(0.34, -0.70, -0.62)) * 0.7 + 0.45));
 }
 
 void PlanetRing_float(float2 uv, float3 positionWS, float3 centre, float radius, float3 sun, UnityTexture2D wisps, out float3 color, out float alpha)

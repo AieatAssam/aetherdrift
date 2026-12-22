@@ -471,7 +471,7 @@ namespace Aetherdrift
         {
             if (finger != null) InputSystem.QueueStateEvent(finger, new TouchState { touchId = touches, position = at, phase = begins ? TouchPhase.Began : TouchPhase.Ended });
             else InputSystem.QueueStateEvent(mouse, new MouseState { position = at }.WithButton(MouseButton.Left, down));
-            if (!Application.isFocused && (down || !begins && held)) Hand(Ui, at, down);
+            if (!Application.isFocused && hud != null && (down || !begins && held)) Hand(Ui, at, down); // a film has no HUD
             held = down;
         }
 
