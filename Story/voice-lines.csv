@@ -1,0 +1,138 @@
+id,speaker,voice_id,text_with_tags
+pro_01,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,"[slowly] In 2291 we lit the Lantern. One voice, loud enough for every star to hear. It said: we are here."
+pro_02,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,"For eleven years, nothing answered."
+pro_03,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,"Then Triton stopped calling. [short pause] Then Titan. Then Ceres. No wreckage. No distress. Only the quiet, moving inward."
+pro_04,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,"[softly] On the last evening, the stars went out. [short pause] Not all of them. Only the ones behind it."
+pro_05,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,"The Vesper was behind the Moon, with her reactor cold. That is the only reason I can tell you this."
+pro_06,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,[whispers] It made no sound.
+pro_07,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,"[tired] They called for us. All night, they called. [pause] We did not answer."
+pro_08,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,"There are eleven thousand of us, asleep below. And there is one rule. [pause] [whispers] Stay quiet."
+ch1_open,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,"Commander. Fuel for days, not weeks. There is a wreck ahead, and gas we can hide in. Fill the holds, and do it quietly."
+ch1_hum,Bao Lindqvist,bIHbv24MWmeRgasZH58o,"[nervous] Commander? The wreck is humming. One note, very low. There is no power in it. I checked twice."
+ch1_hum_board,Josip Halloran,N2lVS1w4EtoT3dr4eOWO,"[softly] Lamps off, gloves on. If it hums, we do not hum back."
+ch1_hum_cut,Josip Halloran,N2lVS1w4EtoT3dr4eOWO,Good. I would sooner cut from outside than knock.
+ch1_hot,Josip Halloran,N2lVS1w4EtoT3dr4eOWO,"She is running hot, Commander. You will feel that in the hull. So will anyone else."
+ch1_guild,Mother Tallow,kfvIMuzo1IW4QLnsCT92,"[softly] You are quiet, Vesper. We like quiet. Tell us where you sleep, and our prices become kind."
+ch1_guild_share,Mother Tallow,kfvIMuzo1IW4QLnsCT92,"[warmly] Sleep well, Vesper."
+ch1_guild_spoof,Mother Tallow,kfvIMuzo1IW4QLnsCT92,[softly] Ah. [short pause] We will remember your voice.
+ch1_sweep_warn,Bao Lindqvist,bIHbv24MWmeRgasZH58o,[whispers] The dust ahead is moving the wrong way. Something is listening.
+ch1_sweep_active,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,[whispers] Nobody move. Nobody speak.
+ch1_sweep_pass,Bao Lindqvist,bIHbv24MWmeRgasZH58o,[exhales] It is gone. [short pause] I think it is gone.
+ch1_sold,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,It knew where to look. The Guild sold us.
+ch1_wall,Josip Halloran,N2lVS1w4EtoT3dr4eOWO,"[slowly] There is a drawing cut into the wall in here. It is the Lantern, Commander. Our Lantern. [pause] It is older than our cities."
+ch1_marg_call,Ines Perrault,EXAVITQu4vr4xnSDxMaL,"[trembling voice] Any ship. Any ship. This is the Marguerite, out of Earth. Forty aboard. We have been calling for six days. [pause] Please. Somebody."
+ch1_marg_roe,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,"They are in the open, and they are getting louder. [pause] Commander. We have been here before."
+ch1_marg_answer,Ines Perrault,EXAVITQu4vr4xnSDxMaL,"[crying] Oh. Oh, thank you. We see you. We are coming in."
+ch1_marg_silent,Ines Perrault,EXAVITQu4vr4xnSDxMaL,Any ship. This is the Marguerite. We are still here. We are still
+ch1_marg_list,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,[tired] I will add them to the list.
+ch1_marg_guild,Mother Tallow,kfvIMuzo1IW4QLnsCT92,[softly] We will carry your words. We do not promise that anyone hears them.
+ch1_cross,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,The holds are full. Beyond the Shallows there is amber light. They will hear us leave. [pause] Let them find nothing.
+ch1_lost,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,[whispers] We were loud. Only for a moment.
+ch1_dark,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,"Ten turns, and nothing found us. [pause] It is not peace. But it will do."
+ch2_open,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,"Amber light, and other people's lamps in it. I count nineteen ships, Commander. I would have preferred none."
+ch2_open_poor,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,"We came through on fumes. There are nineteen ships in here, and any one of them can hear our stomachs."
+ch2_kiln,Dace Vukovic,IKne3meq5aSn9XLyUdCD,"[laughs] Look at you! Big black church, creeping in like you owe someone money. Every wreck in this cloud is mine. What do I get?"
+ch2_kiln_paid,Dace Vukovic,IKne3meq5aSn9XLyUdCD,See? Civilised. Mind the hot bits.
+ch2_kiln_partner,Dace Vukovic,IKne3meq5aSn9XLyUdCD,"[laughs] Now you're talking. Cut fast, cut loud, and be gone by supper."
+ch2_kiln_refuse,Dace Vukovic,IKne3meq5aSn9XLyUdCD,All right. All right. I'll remember that when you're hungry.
+ch2_debt,Mother Tallow,kfvIMuzo1IW4QLnsCT92,"Good evening, Vesper. You have a map of ours. We are not angry. [pause] We have a figure."
+ch2_debt_paid,Mother Tallow,kfvIMuzo1IW4QLnsCT92,Then we are friends again. It is so much cheaper.
+ch2_debt_open,Mother Tallow,kfvIMuzo1IW4QLnsCT92,As you like. A debt is patient. So are we.
+ch2_still,Cantor Oriel,SAz9YHcvj6GT2YYXdXww,"[whispers] We are the Quiet Choir. I am the one who is allowed to speak. Will you keep one night with us, and make no sound at all?"
+ch2_still_kept,Cantor Oriel,SAz9YHcvj6GT2YYXdXww,[whispers] There. Did you hear it? Nothing. It is so rare.
+ch2_still_shelter,Cantor Oriel,SAz9YHcvj6GT2YYXdXww,"[whispers] Stay, then. Only step softly."
+ch2_still_decline,Cantor Oriel,SAz9YHcvj6GT2YYXdXww,"[whispers] We will be silent for you, all the same."
+ch2_fold,Josip Halloran,N2lVS1w4EtoT3dr4eOWO,"I can hide a refinery in that fold. She will feed us every day. But a stove is a stove, Commander. Somebody can always smell it."
+ch2_walk,Bao Lindqvist,bIHbv24MWmeRgasZH58o,"It is not passing this time. It is stopping. [pause] It goes to one place, and it listens, and then it goes to the next."
+ch2_dace_call,Dace Vukovic,IKne3meq5aSn9XLyUdCD,Any ship. Any ship. I've two crews out in the open and they can't get cold in time. [pause] I'm not joking now.
+ch2_dace_saved,Dace Vukovic,IKne3meq5aSn9XLyUdCD,"You daft, beautiful church. You turned its head. [pause] I owe you thirty lives."
+ch2_dace_taught,Dace Vukovic,IKne3meq5aSn9XLyUdCD,"Lights off. Pumps off. Hold your breath, the lot of you. [pause] It's going. It's going past."
+ch2_dace_gone,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,Two lights went out at the Kiln. I have asked Bao for their names.
+ch2_drawing_dace,Dace Vukovic,IKne3meq5aSn9XLyUdCD,"Pulled this out of a wreck, years back. Thought it was pretty. Then I saw yours. [pause] Everyone who builds this thing is dead, aren't they?"
+ch2_drawing_choir,Cantor Oriel,SAz9YHcvj6GT2YYXdXww,[whispers] We had that drawing once. We were going to build it. Then we heard what happened to the people who had finished.
+ch2_drawing_keep,Josip Halloran,N2lVS1w4EtoT3dr4eOWO,"It is the same hand, Commander. Line for line. Somebody has been leaving this about."
+ch2_drawing_burn,Josip Halloran,N2lVS1w4EtoT3dr4eOWO,"I burned ours, and I can still draw it with my eyes shut. It is the same."
+ch2_bench,Josip Halloran,N2lVS1w4EtoT3dr4eOWO,"I have one bench and the alloy for one good idea. Quieter, stronger, friendlier, or crueller. You choose. I will build it."
+ch2_ines,Ines Perrault,EXAVITQu4vr4xnSDxMaL,"The Marguerite still flies, and I still owe you. Tell me where to look."
+ch2_cross,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,"The drawing came from somewhere. Out past the amber there is a rim, and hardly any cloud on it. We could go and ask."
+ch2_lost,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,"It stopped beside us, and it listened. That was all."
+ch3_open,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,"There is almost nothing here to hide in. One dead star, and what they built around it. [pause] Nobody has spoken for an hour."
+ch3_shadow,Josip Halloran,N2lVS1w4EtoT3dr4eOWO,"No gas. But those arcs throw a shadow you could lose a city in. Stay in the dark of them, and move when it moves."
+ch3_record_one,Bao Lindqvist,bIHbv24MWmeRgasZH58o,The walls are cut like a record. If I run a needle along them I can hear it. It is numbers. They were counting ships. [pause] Millions of ships.
+ch3_record_two,Bao Lindqvist,bIHbv24MWmeRgasZH58o,"It was a harbour light. That is all the Lantern is. It says, come and trade, we are open. [pause] We got a shop sign, Commander. And we built it."
+ch3_record_three,Bao Lindqvist,bIHbv24MWmeRgasZH58o,This is the last one. The far docks go quiet. Then the nearer ones. They keep asking what is wrong with the far docks.
+ch3_record_three_b,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,Nobody turned the light off. [pause] Nobody thought it was the light.
+ch3_proof,Josip Halloran,N2lVS1w4EtoT3dr4eOWO,"The drawing we kept fits this wall like a key. There is no doubt left in it, I am sorry to say."
+ch3_noproof,Josip Halloran,N2lVS1w4EtoT3dr4eOWO,I cannot prove it. I burned the proof. But I would swear to it on the reactor.
+ch3_threat_guild,Mother Tallow,kfvIMuzo1IW4QLnsCT92,"We know where you are, Vesper, and so could anyone. It is only a matter of price. [pause] It always was."
+ch3_threat_cinder,Dace Vukovic,IKne3meq5aSn9XLyUdCD,"You left my people out there. So here's how it goes. You pay, or I open every channel I've got and I read out where you're sitting."
+ch3_threat_paid,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,They have taken it and gone. They will be back. People who are paid always are.
+ch3_threat_silenced,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,It took four minutes. They did not have time to call. [pause] I have added them to the list. I did not know which column.
+ch3_threat_faced,Cantor Oriel,SAz9YHcvj6GT2YYXdXww,"[whispers] We have come to stand beside you. We will not fight. We will only be here, and be seen to be here."
+ch3_ines,Ines Perrault,EXAVITQu4vr4xnSDxMaL,"Commander, those are people. I was people, on the other end of a radio. Please."
+ch3_list,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,Two hundred and fourteen ships called us that night. I wrote down two hundred and thirteen. [long pause] The other one was my brother's.
+ch3_list_read,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,Then I will read them. Slowly. [pause] The Adelaide. The Anna Maria. The Bright Hour.
+ch3_list_kept,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,No. You are right. It is not finished yet.
+ch3_list_burned,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,[quietly] It burns like any other paper.
+ch3_core,Josip Halloran,N2lVS1w4EtoT3dr4eOWO,"I have opened her spine for you, Commander. Whatever goes in there, she will be that ship for the rest of her life."
+ch3_home,Bao Lindqvist,bIHbv24MWmeRgasZH58o,Every record ends on the same note. I know that note. [pause] It is still playing. It is playing at home.
+ch3_lost,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,We stood in the light too long.
+ch4_open,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,"Behind the Moon. This is where we waited, that night. Same shadow. [pause] Same chair."
+ch4_hum,Bao Lindqvist,bIHbv24MWmeRgasZH58o,"There it is. The Lantern. It is broken in half, and it is still saying hello."
+ch4_ghost_wake,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,Eleven thousand people are going to wake up. Tell them gently. And tell them to whisper.
+ch4_ghost_win,Bao Lindqvist,bIHbv24MWmeRgasZH58o,"The note has stopped. [long pause] I can't hear us. Commander, I can't hear us at all."
+ch4_apex_light,Josip Halloran,N2lVS1w4EtoT3dr4eOWO,"Lighting it a second time. God forgive me. Array is charging. Keep her loud, and keep her whole."
+ch4_apex_deck,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,We have lost the lights on another deck. They are not coming back on. Hold.
+ch4_apex_win,Bao Lindqvist,bIHbv24MWmeRgasZH58o,"It has stopped. It was right on top of us, and it just stopped. [pause] The stars are back."
+ch4_broker_tallow,Mother Tallow,kfvIMuzo1IW4QLnsCT92,A mesh. Everyone keeping everyone's secret. [pause] It is terrible business. We will take it.
+ch4_broker_dace,Dace Vukovic,IKne3meq5aSn9XLyUdCD,"You want me to be quiet? For other people? [pause] Go on, then. For you."
+ch4_broker_oriel,Cantor Oriel,SAz9YHcvj6GT2YYXdXww,[whispers] We have waited so long for somebody else to be silent with.
+ch4_broker_win,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,It walked through the middle of us and found nothing there. [pause] Somebody has put a lamp in a window. I am going to allow it.
+ch4_judas_heart,Josip Halloran,N2lVS1w4EtoT3dr4eOWO,"It is a small thing, the heart of it. You could carry it in both arms. Where do you want it?"
+ch4_judas_tallow,Mother Tallow,kfvIMuzo1IW4QLnsCT92,"You are close tonight, Vesper. Company is nice. We do not often have company."
+ch4_judas_dace,Dace Vukovic,IKne3meq5aSn9XLyUdCD,"Come to share a drink, church? There's room. Budge up, we'll make room."
+ch4_judas_oriel,Cantor Oriel,SAz9YHcvj6GT2YYXdXww,[whispers] You have come to sit with us. Thank you. We hoped you would.
+ch4_judas_call_t,Mother Tallow,kfvIMuzo1IW4QLnsCT92,Vesper. Something here is making a noise. [pause] Vesper. We would pay. Any ship. Any ship.
+ch4_judas_call_d,Dace Vukovic,IKne3meq5aSn9XLyUdCD,"Church? There's something switched on here and it isn't ours. Church, answer me. Any ship. Any ship."
+ch4_judas_call_o,Cantor Oriel,SAz9YHcvj6GT2YYXdXww,I am allowed to speak. Please. I am the one who is allowed to speak. Any ship.
+ch4_judas_win,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,They called for nine hours. [long pause] We did not answer.
+ch4_lost,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,We came all the way home to be found.
+end_read,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,The names have been read. I do not need to carry the paper any more.
+end_kept,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,I still have the list. I expect I always will.
+end_burned,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,I burned the list. I can still say every name.
+other_ark,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,"She is one of ours. Same yard, same keel. Somebody has cut away her name. [pause] They told us we were the only one."
+end_found,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,"My brother asked if I heard him, that night. I told him yes. [pause] He moved over, and I sat down."
+end_twice,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,My brother called us twice. [pause] I heard him both times.
+end_open,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,There is one channel I will not let Bao close. [pause] My brother knows the number.
+end_chapel,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,My brother was in the chapel. [pause] I was the one who said hold.
+film_ghost_1,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,For six years it had gone on saying hello. Nobody had told it to stop.
+film_ghost_2,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,"Eleven thousand people woke up in the dark, and were asked not to speak."
+film_ghost_3,Josip Halloran,N2lVS1w4EtoT3dr4eOWO,Nine years I was building it. Let me be the one who turns it off.
+film_ghost_4,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,[whispers] It made no sound. [long pause] Neither did we.
+film_apex_1,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,"The first time we lit it, we were asking. [pause] The second time, we were not."
+film_apex_2,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,We put out deck after deck to keep it burning. [pause] I know who was on them.
+film_broker_1,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,There was not one captain in that harbour who trusted another.
+film_broker_2,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,So we told each other where we were. That is all it was.
+film_broker_dark_t,Mother Tallow,kfvIMuzo1IW4QLnsCT92,[softly] We are dark.
+film_broker_here_t,Mother Tallow,kfvIMuzo1IW4QLnsCT92,"[softly] Still here, Vesper."
+film_broker_dark_d,Dace Vukovic,IKne3meq5aSn9XLyUdCD,Right. We're dark.
+film_broker_here_d,Dace Vukovic,IKne3meq5aSn9XLyUdCD,"[laughs softly] Still here, church."
+film_broker_dark_o,Cantor Oriel,SAz9YHcvj6GT2YYXdXww,[whispers] We were always dark.
+film_broker_here_o,Cantor Oriel,SAz9YHcvj6GT2YYXdXww,[whispers] Still here.
+film_broker_dark_i,Ines Perrault,EXAVITQu4vr4xnSDxMaL,Lamp's out. We're dark.
+film_broker_here_i,Ines Perrault,EXAVITQu4vr4xnSDxMaL,We are still here.
+film_judas_1,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,They had made room for us.
+film_judas_2,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,It wakes slowly. It gives you time to be somewhere else.
+film_judas_ines,Ines Perrault,EXAVITQu4vr4xnSDxMaL,[quietly] That is what we sounded like.
+ch3_name_ship,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,"It was the Marguerite. The boats were told to hide in the Shallows. I set our course, Commander. [pause] I told you it was for the fuel."
+ch3_name_found,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,He is two decks down. He sends up notes. [pause] I have not been to see him. He will ask me if I heard.
+ch3_name_lost,Tamsin Roe,pFZP5JQG7iQjIQuC4Bku,"Then he called again, and I told you we had been here before. [pause] I did not tell you it was him."
+ch2_two_voices,Cantor Oriel,SAz9YHcvj6GT2YYXdXww,"[whispers] There were two of us, once, who were allowed to speak. One night the other one called for help. [pause] We let go of the rope. It was very quietly done."
+ch2_drawing_guild,Mother Tallow,kfvIMuzo1IW4QLnsCT92,"You want to know who sold it to them. We did. Nine times, to nine peoples. [pause] After the third, we knew what it did. [short pause] Nobody asked."
+ch3_signal,Josip Halloran,N2lVS1w4EtoT3dr4eOWO,"It came out of the sky in 2274. I was building the thing, and I asked who drew it. They made me foreman. [pause] I stopped asking."
+ch2_dace_cover,Dace Vukovic,IKne3meq5aSn9XLyUdCD,"Off you go, church. I'm lighting every torch I've got. [laughs] Let it come and look at me for a change."
+ch4_broker_ines,Ines Perrault,EXAVITQu4vr4xnSDxMaL,"This is where you were, that night. Then you heard us. [pause] Tell me where you want the boat."
+ch2_key,Bao Lindqvist,bIHbv24MWmeRgasZH58o,"[quietly] I pressed the key, Commander. Once. So she would know there was somebody. [pause] That was when she stopped."
+ch3_ines_after,Ines Perrault,EXAVITQu4vr4xnSDxMaL,[quietly] Four minutes. [pause] We had six days.
+ch4_tallow_boy,Mother Tallow,kfvIMuzo1IW4QLnsCT92,[softly] He was nineteen. [pause] It is in the price.
+ch2_words,Mother Tallow,kfvIMuzo1IW4QLnsCT92,"Your words were delivered, Vesper. [pause] We do not say to whom."

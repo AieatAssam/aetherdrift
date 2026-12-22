@@ -1,0 +1,112 @@
+{
+ "kiln_torches_1": {
+  "generation_id": "GeagQszDjAPCpeG5dYbc",
+  "duration": 14,
+  "prompt": "Several industrial cutting torches working on a huge metal hull far away, heard from a distance through metal: steady soft roaring hiss, faint crackle of sparks, muffled, low, continuous ambience, no voices, no music"
+ },
+ "kiln_torches_2": {
+  "generation_id": "panniuztghJ8O9xMqsDd",
+  "duration": 14,
+  "prompt": "Several industrial cutting torches working on a huge metal hull far away, heard from a distance through metal: steady soft roaring hiss, faint crackle of sparks, muffled, low, continuous ambience, no voices, no music"
+ },
+ "choir_ropes_1": {
+  "generation_id": "cEx43JbdO4wsXkEu962F",
+  "duration": 12,
+  "prompt": "Thick old mooring ropes under slow tension, creaking softly and rarely in a vast silent stone hall, long natural echo, dry fibres tightening, very quiet, no wind, no voices, no animals"
+ },
+ "choir_ropes_2": {
+  "generation_id": "9u02t0rX02PItw9uhi7c",
+  "duration": 12,
+  "prompt": "Thick old mooring ropes under slow tension, creaking softly and rarely in a vast silent stone hall, long natural echo, dry fibres tightening, very quiet, no wind, no voices, no animals"
+ },
+ "record_needle_1": {
+  "generation_id": "ceDPTrVbQG6PAJuxW6wk",
+  "duration": 9,
+  "prompt": "A steel needle dragged slowly along carved grooves in a stone wall, like a giant record: fine gritty scrape, and beneath it low resonant hollow tones in the stone, changing in steps, slow and regular, close recording, empty hall reverb, no voice, no music"
+ },
+ "refinery_anchor_1": {
+  "generation_id": "cxClICRNnABxbDP4eDa2",
+  "duration": 7,
+  "prompt": "Large space refinery anchoring to a ship: heavy cables pay out, clamps bite with two deep metal thuds, then pumps start and settle to a low warm hum. Muffled, heard through the hull, massive, no alarms, no voices"
+ },
+ "refinery_anchor_2": {
+  "generation_id": "jNAv3msOLnvgW1Jo7i7I",
+  "duration": 7,
+  "prompt": "Large space refinery anchoring to a ship: heavy cables pay out, clamps bite with two deep metal thuds, then pumps start and settle to a low warm hum. Muffled, heard through the hull, massive, no alarms, no voices"
+ },
+ "refinery_bank_2": {
+  "generation_id": "aKeG0pp9Vipma4fQ7bxF",
+  "duration": 6,
+  "prompt": "Industrial refinery being banked down: low pump hum slowing and dropping in pitch, valves closing one after another, a long soft release of steam, cooling metal ticking, then quiet. Muffled, heard through a hull, no voices"
+ },
+ "module_lock_1": {
+  "generation_id": "1q1TmHt08XN0LsWOROj1",
+  "duration": 8,
+  "prompt": "An enormous machine module sliding slowly on rails into the spine of a cathedral-sized ship, heavy grinding steel, then one colossal deep locking impact, bolts driving home in sequence, long booming metal resonance dying away, no voices, no music"
+ },
+ "module_lock_2": {
+  "generation_id": "8fCKlj3FfIAeMwr4ZZU1",
+  "duration": 8,
+  "prompt": "An enormous machine module sliding slowly on rails into the spine of a cathedral-sized ship, heavy grinding steel, then one colossal deep locking impact, bolts driving home in sequence, long booming metal resonance dying away, no voices, no music"
+ },
+ "deck_lights_fail_2": {
+  "generation_id": "26YOzpgKoT4sLcMbrhGI",
+  "duration": 5,
+  "prompt": "A ship's deck losing its lights: heavy electrical breakers dropping out one after another down a long corridor, lamps buzzing and dying, ventilation fans winding down to nothing, ending in silence, no alarms, no voices"
+ },
+ "lantern_wake_1": {
+  "generation_id": "lkv718RarAL6uA2kalQn",
+  "duration": 10,
+  "prompt": "A giant broken orbital beacon waking after years: a single very low pure tone fades in, old metal structure ringing in sympathy, bell-like harmonics brightening slowly, electrical charge gathering, growing and beautiful, no voices, no melody, no explosion"
+ },
+ "lantern_wake_2": {
+  "generation_id": "XdkCLfFw7LHfJqAz0g7i",
+  "duration": 10,
+  "prompt": "A giant broken orbital beacon waking after years: a single very low pure tone fades in, old metal structure ringing in sympathy, bell-like harmonics brightening slowly, electrical charge gathering, growing and beautiful, no voices, no melody, no explosion"
+ },
+ "array_fire_2": {
+  "generation_id": "fXeCiqRwvW3DgYn6FgYl",
+  "duration": 7,
+  "prompt": "One single enormous sub-bass discharge of a ship-sized energy array, felt more than heard, a huge deep pressure wave with the whole steel hull shuddering, no laser, no zap, no crackle, no second hit, then it is over"
+ },
+ "mesh_join_1": {
+  "generation_id": "Hl1gEeTekhMTKgDEdvyB",
+  "duration": 4,
+  "prompt": "A quiet radio link joining a network: soft relay click, a brief breath of static that clears, then a warm low glassy tone settling into place, gentle, analogue, intimate, no voice, no melody"
+ },
+ "mesh_join_2": {
+  "generation_id": "TGYa5LvfNj4M105ZhVZm",
+  "duration": 4,
+  "prompt": "A quiet radio link joining a network: soft relay click, a brief breath of static that clears, then a warm low glassy tone settling into place, gentle, analogue, intimate, no voice, no melody"
+ },
+ "record_needle_2": {
+  "generation_id": "T1jCMh3RzKV9rJp3GYm2",
+  "duration": 9,
+  "prompt": "A steel needle dragged slowly along carved grooves in a stone wall, like a giant record: fine gritty scrape, and beneath it low resonant hollow tones in the stone, changing in steps, slow and regular, close recording, empty hall reverb, no voice, no music"
+ },
+ "refinery_bank_1": {
+  "generation_id": "4WVUKF0sARwTY6OJL4sQ",
+  "duration": 6,
+  "prompt": "Industrial refinery being banked down: low pump hum slowing and dropping in pitch, valves closing one after another, a long soft release of steam, cooling metal ticking, then quiet. Muffled, heard through a hull, no voices"
+ },
+ "deck_lights_fail_1": {
+  "generation_id": "7mZeVMmVyyGrLHqcYJov",
+  "duration": 5,
+  "prompt": "A ship's deck losing its lights: heavy electrical breakers dropping out one after another down a long corridor, lamps buzzing and dying, ventilation fans winding down to nothing, ending in silence, no alarms, no voices"
+ },
+ "array_fire_1": {
+  "generation_id": "JUv9kVB0JtUm0Tsnt5HF",
+  "duration": 7,
+  "prompt": "One single enormous sub-bass discharge of a ship-sized energy array, felt more than heard, a huge deep pressure wave with the whole steel hull shuddering, no laser, no zap, no crackle, no second hit, then it is over"
+ },
+ "window_lamp_1": {
+  "generation_id": "jM81AtqfXBcMqPM2Hbf0",
+  "duration": 1.48,
+  "prompt": "Small old brass table lamp switched on with one soft click in a quiet room, faint filament hum, close and dry"
+ },
+ "window_lamp_2": {
+  "generation_id": "ghUNjWyhFxsiQ3yCp1Ra",
+  "duration": 1.48,
+  "prompt": "Small old brass table lamp switched on with one soft click in a quiet room, faint filament hum, close and dry"
+ }
+}

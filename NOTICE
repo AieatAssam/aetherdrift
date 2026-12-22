@@ -1,0 +1,9 @@
+Aetherdrift
+Copyright 2026 Aieat Assam
+
+Licensed under the Apache License, Version 2.0 (see LICENSE), except:
+
+- Fonts in Assets/Aetherdrift/Fonts (Barlow, Marcellus) are under the SIL Open Font License 1.1.
+  Their licences are beside them.
+- Voices, and parts of the music and sound effects, in Assets/Aetherdrift/Resources/Audio and Audio/
+  were generated with ElevenLabs. Their use is also subject to the ElevenLabs terms.

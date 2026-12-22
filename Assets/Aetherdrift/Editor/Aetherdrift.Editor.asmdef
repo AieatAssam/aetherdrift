@@ -1,0 +1,6 @@
+{
+  "name": "Aetherdrift.Editor",
+  "rootNamespace": "Aetherdrift.EditorTools",
+  "references": ["Aetherdrift.Core", "Aetherdrift.Runtime", "Unity.InputSystem", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime"],
+  "includePlatforms": ["Editor"]
+}

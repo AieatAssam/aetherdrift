@@ -1,0 +1,18 @@
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/Tests/**/bin/
+/Tests/**/obj/
+/*.csproj
+/*.sln
+/*.slnx
+.DS_Store
+.vs/
+.idea/
+# Built from Art/ by the editor scripts (see README)
+/Assets/Aetherdrift/Generated/
+/Assets/Aetherdrift/Generated.meta
+/Art/Sky/cache/

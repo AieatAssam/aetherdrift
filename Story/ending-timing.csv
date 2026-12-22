@@ -1,0 +1,80 @@
+film,kind,id,start,length,note
+ghost,music,ending_ghost,0.00,80.00,21 swell begins; 32.2 first tower; 38.5 everything cut but one note; 40 stop; nothing after
+ghost,sfx,ember_hiss,0.00,14.00,"volume 1, pitch 1; embers under the first shot"
+ghost,voice,film_ghost_1,3.00,5.14,
+ghost,sfx,lamp_click,10.80,0.55,"volume 1, pitch 1; deck band 1 of 5 wakes; all five go out together after the fifth"
+ghost,sfx,lamp_click,11.50,0.56,"volume 1, pitch 0.98; deck band 2 of 5 wakes; all five go out together after the fifth"
+ghost,sfx,lamp_click,12.20,0.57,"volume 1, pitch 0.96; deck band 3 of 5 wakes; all five go out together after the fifth"
+ghost,sfx,lamp_click,12.90,0.59,"volume 1, pitch 0.94; deck band 4 of 5 wakes; all five go out together after the fifth"
+ghost,sfx,lamp_click,13.60,0.60,"volume 1, pitch 0.92; deck band 5 of 5 wakes; all five go out together after the fifth"
+ghost,voice,film_ghost_2,14.50,5.16,
+ghost,sfx,hull_groan_1,19.90,5.26,"volume 0.35, pitch 0.95; gone under the swell"
+ghost,voice,film_ghost_3,32.80,4.90,0.4 s earlier than the script so the last surge (37.7 to 38.5) is free of him and of the duck
+ghost,voice,film_ghost_4,47.00,3.88,0.4 s later than the script: Neither falls at 50 with the first stars
+ghost,voice,ch4_ghost_win,54.50,6.62,
+ghost,voice,end_read,62.40,3.68,one of 3; exactly one is true
+ghost,voice,end_kept,62.40,3.31,one of 3; exactly one is true
+ghost,voice,end_burned,62.40,3.58,one of 3; exactly one is true
+ghost,voice,end_found,67.20,7.48,one of 3; only if the Marguerite card is built
+ghost,voice,end_twice,67.20,4.31,one of 3; only if the Marguerite card is built
+ghost,voice,end_open,67.20,5.54,one of 3; only if the Marguerite card is built
+apex,music,ending_apex,0.00,76.00,"5 hard cut, first drum; drums every 3 s; 38 drums double; 45 score ducks to nothing under the Array; 46.4 zeros; 49.8 high chord; 75.5 last note gone"
+apex,voice,film_apex_1,1.30,6.61,0.5 s later than the script; its pause was lengthened by 1.05 s so the cut at 5.0 falls inside it
+apex,sfx,lantern_wake,8.00,10.00,"volume 0.8, pitch 1"
+apex,sfx,deck_lights_fail,17.00,4.90,"volume 0.7, pitch 1"
+apex,sfx,deck_lights_fail,20.00,5.21,"volume 0.7, pitch 0.94"
+apex,sfx,deck_lights_fail,23.00,5.51,"volume 0.7, pitch 0.89"
+apex,sfx,deck_lights_fail,26.00,5.83,"volume 0.7, pitch 0.84"
+apex,voice,film_apex_2,30.00,5.37,
+apex,sfx,array_fire_cut,45.00,1.40,"volume 0.8, pitch 1; use this one in the film: array_fire itself rings on to 49.4 and would fill the silence."
+apex,voice,ch4_apex_win,51.00,6.59,
+apex,voice,end_read,59.50,3.68,one of 3; exactly one is true
+apex,voice,end_kept,59.50,3.31,one of 3; exactly one is true
+apex,voice,end_burned,59.50,3.58,one of 3; exactly one is true
+apex,voice,end_found,64.40,7.48,one of 4; only if the Marguerite card is built; end_chapel replaces end_found when the chapel deck is dark
+apex,voice,end_twice,64.40,4.31,one of 4; only if the Marguerite card is built; end_chapel replaces end_found when the chapel deck is dark
+apex,voice,end_open,64.40,5.54,one of 4; only if the Marguerite card is built; end_chapel replaces end_found when the chapel deck is dark
+apex,voice,end_chapel,64.40,4.76,one of 4; only if the Marguerite card is built; end_chapel replaces end_found when the chapel deck is dark
+broker,music,ending_broker,0.00,80.00,"10 second player; 14 third; 18 all, on one A; 22 parts start to leave; 43.5 one A alone; 47 D major on the first lamp; 68.5 sunrise: the full orchestra and choir, free of voices to 71.4; 80 faded"
+broker,sfx,mesh_join,10.00,4.00,"volume 0.9, pitch 1; fleet A's lamp; a player joins the score on the same second"
+broker,voice,film_broker_2,12.50,3.64,
+broker,sfx,mesh_join,14.00,4.00,"volume 0.9, pitch 1; fleet B's lamp; a player joins the score on the same second"
+broker,sfx,mesh_join,18.00,4.00,"volume 0.9, pitch 1; fleet C's lamp; a player joins the score on the same second"
+broker,voice,film_broker_dark_t,26.50,1.40,one of 2; place A
+broker,voice,film_broker_dark_d,26.50,1.69,one of 2; place A
+broker,sfx,lights_off,28.40,5.00,"volume 0.35, pitch 1; after A's line"
+broker,voice,film_broker_dark_d,33.50,1.69,one of 2; place B
+broker,voice,film_broker_dark_o,33.50,1.63,one of 2; place B
+broker,sfx,lights_off,35.40,5.21,"volume 0.35, pitch 0.96; after B's line"
+broker,voice,film_broker_dark_o,40.20,1.63,one of 2; place C; 0.3 s earlier than the script so its lights are out before 43.5
+broker,voice,film_broker_dark_i,40.20,1.85,one of 2; place C; 0.3 s earlier than the script so its lights are out before 43.5
+broker,sfx,lights_off_short,42.10,1.52,"volume 0.3, pitch 0.92; after C's line, and gone by 43.5"
+broker,voice,film_broker_here_t,48.50,1.88,one of 2; place A
+broker,voice,film_broker_here_d,48.50,2.32,one of 2; place A
+broker,voice,film_broker_here_d,51.50,2.32,one of 2; place B
+broker,voice,film_broker_here_o,51.50,0.97,one of 2; place B
+broker,voice,film_broker_here_o,54.80,0.97,one of 2; place C
+broker,voice,film_broker_here_i,54.80,1.61,one of 2; place C
+broker,sfx,lamp_click,58.50,0.55,"volume 1, pitch 1; the light in the spire"
+broker,voice,ch4_broker_win,59.20,8.82,
+broker,voice,end_found,71.40,7.48,"one of 3; 2.1 s later than the script, after the sunrise swell; only if the Marguerite card is built"
+broker,voice,end_twice,71.40,4.31,"one of 3; 2.1 s later than the script, after the sunrise swell; only if the Marguerite card is built"
+broker,voice,end_open,71.40,5.54,"one of 3; 2.1 s later than the script, after the sunrise swell; only if the Marguerite card is built"
+judas,music,ending_judas,0.00,70.00,"21 her call; 37 her call, further off; 52 cut; nothing after"
+judas,sfx,choir_ropes,0.00,11.10,"volume 0.6, pitch 1; one of 2; their quiet: ropes for the Choir, torches (fade out by 11) for the Scavengers, nothing for the Guild"
+judas,sfx,kiln_torches,0.00,12.00,"volume 0.4, pitch 1; one of 2; their quiet: ropes for the Choir, torches (fade out by 11) for the Scavengers, nothing for the Guild"
+judas,voice,film_judas_1,2.50,1.71,
+judas,sfx,drift,9.00,6.00,"volume 0.5, pitch 1"
+judas,voice,film_judas_2,13.00,4.34,
+judas,sfx,lantern_wake,20.50,10.00,"volume 0.18, pitch 1; far away"
+judas,voice,ch4_judas_call_t,26.50,8.52,one of 3; the fleet that was sold
+judas,voice,ch4_judas_call_d,26.50,7.24,one of 3; the fleet that was sold
+judas,voice,ch4_judas_call_o,26.50,6.42,one of 3; the fleet that was sold
+judas,sfx,judas_call_far_t,44.50,2.31,"volume 1, pitch 1; one of 3; same fleet; the end of the same recording, further off"
+judas,sfx,judas_call_far_d,44.50,2.31,"volume 1, pitch 1; one of 3; same fleet; the end of the same recording, further off"
+judas,sfx,judas_call_far_o,44.50,2.23,"volume 1, pitch 1; one of 3; same fleet; the end of the same recording, further off"
+judas,sfx,judas_call_last_t,50.05,1.95,"volume 1, pitch 1; one of 3; same fleet; ends in the middle of the word, exactly on the cut at 52.0"
+judas,sfx,judas_call_last_d,50.31,1.69,"volume 1, pitch 1; one of 3; same fleet; ends in the middle of the word, exactly on the cut at 52.0"
+judas,sfx,judas_call_last_o,51.35,0.65,"volume 1, pitch 1; one of 3; same fleet; ends in the middle of the word, exactly on the cut at 52.0"
+judas,voice,film_judas_ines,55.50,1.71,only on answered
+judas,voice,ch4_judas_win,60.00,5.56,the last sound of the game

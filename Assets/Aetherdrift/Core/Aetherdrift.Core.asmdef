@@ -1,0 +1,7 @@
+{
+  "name": "Aetherdrift.Core",
+  "rootNamespace": "Aetherdrift.Core",
+  "references": [],
+  "autoReferenced": true,
+  "noEngineReferences": true
+}

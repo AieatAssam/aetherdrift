@@ -1,0 +1,14 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+  <Style src="Prologue.uss" />
+  <ui:VisualElement name="prologue" picking-mode="Ignore">
+    <ui:VisualElement name="bar-top" class="bar" picking-mode="Ignore" />
+    <ui:VisualElement name="bar-bottom" class="bar" picking-mode="Ignore" />
+    <ui:VisualElement name="black" picking-mode="Ignore" />
+    <ui:VisualElement name="words" picking-mode="Ignore"><ui:Label name="subtitle" picking-mode="Ignore" /></ui:VisualElement>
+    <ui:VisualElement name="card" picking-mode="Ignore">
+      <ui:Label name="title" text="AETHERDRIFT" picking-mode="Ignore" />
+      <ui:Label name="chapter" text="Chapter One: Running Dark" picking-mode="Ignore" />
+    </ui:VisualElement>
+    <ui:Label name="skip" text="Skip" picking-mode="Ignore" />
+  </ui:VisualElement>
+</ui:UXML>

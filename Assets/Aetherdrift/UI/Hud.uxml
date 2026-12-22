@@ -1,0 +1,71 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+  <Style src="Hud.uss" />
+  <ui:VisualElement name="safe" picking-mode="Ignore">
+    <ui:VisualElement name="top" picking-mode="Ignore">
+      <ui:VisualElement class="stats" picking-mode="Ignore">
+        <ui:VisualElement class="stat" picking-mode="Ignore"><ui:Label name="signature" class="value" picking-mode="Ignore" /><ui:Label text="Signature" class="key" picking-mode="Ignore" /></ui:VisualElement>
+        <ui:VisualElement class="stat" picking-mode="Ignore"><ui:Label name="camo" class="value" picking-mode="Ignore" /><ui:Label text="Cover" class="key" picking-mode="Ignore" /></ui:VisualElement>
+        <ui:VisualElement class="stat" picking-mode="Ignore"><ui:Label name="isotopes" class="value" picking-mode="Ignore" /><ui:Label text="Isotopes" class="key" picking-mode="Ignore" /></ui:VisualElement>
+        <ui:VisualElement class="stat" picking-mode="Ignore"><ui:Label name="alloy" class="value" picking-mode="Ignore" /><ui:Label text="Alloy" class="key" picking-mode="Ignore" /></ui:VisualElement>
+        <ui:VisualElement class="stat" picking-mode="Ignore"><ui:Label name="turn" class="value" picking-mode="Ignore" /><ui:Label name="turn-key" text="Turn" class="key" picking-mode="Ignore" /></ui:VisualElement>
+      </ui:VisualElement>
+      <ui:Label name="sweep" picking-mode="Ignore" />
+      <ui:Label name="log" picking-mode="Ignore" />
+      <ui:Label name="orders" picking-mode="Ignore" />
+    </ui:VisualElement>
+    <ui:VisualElement name="spacer" picking-mode="Ignore" />
+    <ui:VisualElement name="foot" picking-mode="Ignore">
+      <ui:VisualElement name="subtitle" picking-mode="Ignore">
+        <ui:Label name="subtitle-speaker" picking-mode="Ignore" />
+        <ui:Label name="subtitle-text" picking-mode="Ignore" />
+      </ui:VisualElement>
+      <ui:VisualElement name="sheet">
+        <ui:VisualElement name="contacts" class="row" />
+        <ui:VisualElement name="sheet-head">
+          <ui:Label name="node-name" />
+          <ui:Label name="hint" />
+        </ui:VisualElement>
+        <ui:Label name="node-info" />
+        <ui:ScrollView name="refit-list" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" />
+        <ui:VisualElement name="sheet-rule" class="rule"><ui:VisualElement class="gem" /></ui:VisualElement>
+        <ui:VisualElement name="harvest-row" class="row">
+          <ui:Button name="back" text="Back" class="action" />
+          <ui:Button name="quiet" class="action" />
+          <ui:Button name="hot" class="action" />
+        </ui:VisualElement>
+        <ui:VisualElement name="action-row" class="row">
+          <ui:Button name="scan" class="action" />
+          <ui:Button name="harvest" class="action" />
+          <ui:Button name="trade" class="action" />
+          <ui:Button name="drift" class="action" />
+          <ui:Button name="post" class="action" />
+          <ui:Button name="refit" class="action" />
+          <ui:Button name="end-turn" class="action primary" />
+        </ui:VisualElement>
+      </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:VisualElement name="card-layer" class="layer">
+      <ui:VisualElement class="card">
+        <ui:Label name="card-title" class="title" />
+        <ui:VisualElement class="rule"><ui:VisualElement class="gem" /></ui:VisualElement>
+        <ui:ScrollView vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden">
+          <ui:VisualElement name="card-lines" />
+          <ui:Label name="card-note" class="body" />
+          <ui:VisualElement name="choices" />
+        </ui:ScrollView>
+      </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:VisualElement name="end-layer" class="layer">
+      <ui:VisualElement class="card">
+        <ui:Label name="end-title" class="title" />
+        <ui:VisualElement class="rule"><ui:VisualElement class="gem" /></ui:VisualElement>
+        <ui:VisualElement name="end-lines" />
+        <ui:Label name="end-body" class="body" />
+        <ui:Label name="end-note" class="note" />
+        <ui:Button name="restart" text="Drift again" class="action primary" />
+      </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:Button name="mute" />
+    <ui:VisualElement name="tooltip" picking-mode="Ignore"><ui:Label name="tooltip-text" picking-mode="Ignore" /></ui:VisualElement>
+  </ui:VisualElement>
+</ui:UXML>

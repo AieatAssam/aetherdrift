@@ -1,0 +1,10 @@
+start,end,shot,picture,voice_line_at_seconds
+0,4,black,Black. A held low D. Ember hiss.,
+4,18,lantern,"Earth at night, city lights gold across the dark side. The Lantern: a vast ring array in orbit, bright, pulsing slowly.",pro_01@6
+18,25,waiting,The Lantern pulses out toward the stars. Slow push in. Nothing comes back.,pro_02@20
+25,42,silence_inward,"Outer system in three cuts or one long move: Triton, Titan, Ceres, each a small cluster of station lights. Each cluster stops. No flash, no debris.",pro_03@27
+42,54,stars_out,"From beside the Lantern, looking outward. Stars go out in an irregular spreading patch with no readable edge. The Lantern pulse falters.",pro_04@43.5
+54,64,moon_shadow,"The Vesper in the shadow of the Moon, no lights, only an Earthlit rim. Tiny figures of light go off one window at a time.",pro_05@55
+64,84,last_evening,"Silent wide of Earth. City lights go dark continent by continent (64-71). The Lantern dies (71). Stillness (71-74). The crust splits with slow gold light from inside, no beam, no impact, no cause visible (74-84).",pro_06@76
+84,95,aftermath,"Earth broken, an ember-lit ruin and a slow ring of debris, small in frame. The Vesper black in the foreground. Radio voices overlap and thin out.",pro_07@85.5
+95,112,rule,"The Vesper alone, sliding into emerald gas. Fade to black at 106 for the title AETHERDRIFT, then ""Chapter One: Running Dark"". Ends 112.",pro_08@96.5
