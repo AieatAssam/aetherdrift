@@ -62,7 +62,7 @@ namespace Aetherdrift
         {
             var ship = vesper.position; swing = 0f;
             look = Vector3.Lerp(ship * .95f, ship - Vector3.ClampMagnitude(ship * .5f, 2.4f), wide);
-            if (Journey.Stage == Stage.Title) { look = ship; return 1f; }       // she has the title to herself
+            if (Journey.Stage == Stage.Title) { look = ship + Vector3.up * (.7f * wide); return 1f; }       // she has the title to herself
             if (root == null) root = GameRoot.Instance;
             var game = root != null ? root.Game : null;
             if (game == null) return 1f;

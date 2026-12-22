@@ -20,6 +20,8 @@ namespace Aetherdrift.Cinematic
         public float LampOn, LampOff, LampGain = 1;
         /// <summary>Below 1 the whole hull is held in shadow.</summary>
         public float Shade = 1;
+        /// <summary>Below 1 it dissolves into the dark, and the stars behind it come back.</summary>
+        public float Thin = 1;
         /// <summary>Below 1 the plates are darker but her lamps are not. Band is the light the decks throw on her own side.</summary>
         public float Base = 1, Band;
         /// <summary>Soft light from the ships beside her: the side it comes from (world) and its colour.</summary>
@@ -27,7 +29,7 @@ namespace Aetherdrift.Cinematic
 
         static readonly int LitId = Shader.PropertyToID("_Lit"), LightsId = Shader.PropertyToID("_Lights"), ThroatId = Shader.PropertyToID("_Throat"), HeatId = Shader.PropertyToID("_Heat"), AId = Shader.PropertyToID("_DecksA"), BId = Shader.PropertyToID("_DecksB"),
             NearId = Shader.PropertyToID("_Near"), NearColorId = Shader.PropertyToID("_NearColor"), GlowId = Shader.PropertyToID("_Glow"), WakeId = Shader.PropertyToID("_Wake"), CutId = Shader.PropertyToID("_Cut"),
-            KinId = Shader.PropertyToID("_Kin"), KinColorId = Shader.PropertyToID("_KinColor"), OneColorId = Shader.PropertyToID("_OneColor"), BaseId = Shader.PropertyToID("_Base"), BandId = Shader.PropertyToID("_Band"), ShadeId = Shader.PropertyToID("_Shade"), OneId = Shader.PropertyToID("_One"), OneLitId = Shader.PropertyToID("_OneLit"),
+            KinId = Shader.PropertyToID("_Kin"), KinColorId = Shader.PropertyToID("_KinColor"), OneColorId = Shader.PropertyToID("_OneColor"), BaseId = Shader.PropertyToID("_Base"), BandId = Shader.PropertyToID("_Band"), ShadeId = Shader.PropertyToID("_Shade"), ThinId = Shader.PropertyToID("_Thin"), OneId = Shader.PropertyToID("_One"), OneLitId = Shader.PropertyToID("_OneLit"),
             OnId = Shader.PropertyToID("_On"), OffId = Shader.PropertyToID("_Off"), GainId = Shader.PropertyToID("_Gain");
         MaterialPropertyBlock skin, lamp;
 
@@ -37,9 +39,9 @@ namespace Aetherdrift.Cinematic
         public void Apply()
         {
             skin ??= new MaterialPropertyBlock(); lamp ??= new MaterialPropertyBlock();
-            skin.SetFloat(LitId, Lit); skin.SetFloat(LightsId, Bright); skin.SetFloat(ThroatId, Throat); skin.SetFloat(HeatId, Heat); skin.SetFloat(ShadeId, Shade); skin.SetFloat(BaseId, Base); skin.SetFloat(BandId, Band); skin.SetVector(KinId, new Vector4(KinFrom.x, KinFrom.y, KinFrom.z, .4f)); skin.SetVector(KinColorId, Kin); skin.SetVector(AId, DecksA); skin.SetVector(BId, DecksB);
+            skin.SetFloat(LitId, Lit); skin.SetFloat(LightsId, Bright); skin.SetFloat(ThroatId, Throat); skin.SetFloat(HeatId, Heat); skin.SetFloat(ShadeId, Shade); skin.SetFloat(ThinId, Thin); skin.SetFloat(BaseId, Base); skin.SetFloat(BandId, Band); skin.SetVector(KinId, new Vector4(KinFrom.x, KinFrom.y, KinFrom.z, .4f)); skin.SetVector(KinColorId, Kin); skin.SetVector(AId, DecksA); skin.SetVector(BId, DecksB);
             skin.SetVector(NearId, Near); skin.SetVector(NearColorId, NearColor); skin.SetFloat(GlowId, Glow); skin.SetFloat(WakeId, Wake); skin.SetVector(CutId, Cut); skin.SetVector(OneId, One); skin.SetFloat(OneLitId, OneLit); skin.SetVector(OneColorId, OneTint);
-            foreach (var r in Skins) if (r != null) r.SetPropertyBlock(skin);
+            foreach (var r in Skins) if (r != null) { r.SetPropertyBlock(skin); r.enabled = Thin > .01f; }
             lamp.SetFloat(OnId, LampOn); lamp.SetFloat(OffId, LampOff); lamp.SetFloat(GainId, LampGain); lamp.SetFloat(HeatId, Heat);
             foreach (var r in Lamps) if (r != null) { r.SetPropertyBlock(lamp); r.enabled = LampOn > 0 && LampGain > 0 && LampOff < 1; }
         }

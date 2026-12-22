@@ -118,7 +118,64 @@ namespace Aetherdrift.EditorTools
         // ---- Models --------------------------------------------------------
 
         static readonly Dictionary<string, Mesh> models = new Dictionary<string, Mesh>(), lampSets = new Dictionary<string, Mesh>();
-        static Mesh Model(string file) => models.TryGetValue(file, out var m) && m != null ? m : models[file] = file is "Vesper" or "Vesper_Lite" or "Lantern" ? Had<Mesh>(file + ".asset") : file.StartsWith("LanternBroken_d") ? Whole(Windowed(file)) : file.StartsWith("ChoirTaper_b") ? Tucked(Windowed(file), -3.40f) : file.StartsWith("ChoirReed_b") ? Tucked(Windowed(file), -3.33f) : Windowed(file);
+        static Mesh Model(string file) => models.TryGetValue(file, out var m) && m != null ? m : models[file] = file is "Vesper" or "Vesper_Lite" or "Lantern" ? Had<Mesh>(file + ".asset") : file == LitRing ? MoreLamps(Model("LanternBroken")) : file == "LanternBroken" ? Belled(Windowed(file), 30, 18) : file == "LanternBroken_d" ? Whole(Belled(Windowed(file), 16, 12)) : file.StartsWith("LanternBroken_d") ? Whole(Windowed(file)) : file.StartsWith("ChoirTaper_b") ? Tucked(Windowed(file), -3.40f) : file.StartsWith("ChoirReed_b") ? Tucked(Windowed(file), -3.33f) : Windowed(file);
+
+        /// <summary>Carving this small would catch the cold rim light one pixel at a time and glitter. It keeps the warm light and half of the rim.</summary>
+        static Mesh Calm(Mesh m) { var c = m.colors32; for (int i = 0; i < c.Length; i++) c[i].r = (byte)(c[i].r * .45f); m.colors32 = c; EditorUtility.SetDirty(m); return m; }
+
+        const string LitRing = "LanternBrokenLit";
+        static readonly float[] BellOuter = { -.092f, .030f, -.080f, .043f, -.072f, .0465f, -.070f, .0515f, -.061f, .0525f, -.059f, .0490f, -.030f, .0540f, .005f, .0590f, .022f, .0615f, .0245f, .0665f, .030f, .0700f, .037f, .0700f, .0415f, .0672f, .0425f, .0635f, .0405f, .0600f },
+            BellInner = { .0405f, .0600f, .032f, .0575f, .018f, .0535f, .004f, .0495f, -.006f, .0470f }, Glass = { -.007f, .0475f, -.002f, .0440f, .004f, .0350f, .0085f, .0200f, .010f, 0 };
+
+        /// <summary>Close to, the wreck's bells have too few sides. The films' copy gets turned ones: a neck ring, a rolled lip, a wall with some thickness, a bright bowl and a lens.</summary>
+        static Mesh Belled(Mesh m, int sides, int few)
+        {
+            var v = m.vertices.ToList(); var n = m.normals.ToList(); var c = m.colors32.ToList(); var uv = m.uv.ToList(); var x = new List<Vector4>(); m.GetUVs(1, x); var win = m.uv3.ToList(); var lens = new List<Vector4>(); m.GetUVs(3, lens); var t = m.triangles; int old = v.Count;
+            int Kind(int i) => Mathf.RoundToInt(x[i].x * 255 / 16f); const int Trim = 2, Pane = 6; var root = Enumerable.Range(0, old).ToArray(); int Find(int i) { while (root[i] != i) i = root[i] = root[root[i]]; return i; }
+            for (int i = 0; i < t.Length; i += 3) if (Kind(t[i]) == Pane) { int a = Find(t[i]); root[Find(t[i + 1])] = a; root[Find(t[i + 2])] = a; }
+            // Every whole lamp glass is a flat disc of 28 points: it says where its bell sits, which way it looks and how big it is.
+            var discs = Enumerable.Range(0, old).Where(i => Kind(i) == Pane).GroupBy(Find).Select(g => g.ToArray()).Where(g => g.Length == 28 && g.All(i => Vector3.Dot(n[i], n[g[0]]) > .97f)).ToArray(); var bells = new List<(Vector3 at, Vector3 way, float size, int glass)>();
+            foreach (var g in discs) { var at = g.Aggregate(Vector3.zero, (s, i) => s + v[i]) / g.Length; float r = g.Max(i => (v[i] - at).magnitude); if (r > .1f) continue; float size = r / .054f; size = size > 1.12f ? 1.26f : size > .80f ? .91f : .675f; bells.Add((at, n[g[0]].normalized, size, g[0])); }
+            // Old bells and glasses go. A grid keeps the search short.
+            Vector3Int Cell(Vector3 p) => Vector3Int.FloorToInt(p / .2f); var near = new Dictionary<Vector3Int, List<int>>(); for (int b = 0; b < bells.Count; b++) { var k = Cell(bells[b].at); for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) for (int l = -1; l < 2; l++) { var q = k + new Vector3Int(i, j, l); if (!near.TryGetValue(q, out var list)) near[q] = list = new List<int>(); list.Add(b); } }
+            bool Old(int i) { int k = Kind(i); if (k != Trim && k != Pane || !near.TryGetValue(Cell(v[i]), out var list)) return false; foreach (int b in list) { var d = v[i] - bells[b].at; float s = bells[b].size, al = Vector3.Dot(d, bells[b].way); if (al > -.108f * s && al < .052f * s && (d - bells[b].way * al).magnitude < .079f * s) return true; } return false; }
+            var gone = new bool[old]; for (int i = 0; i < old; i++) gone[i] = Old(i); var tris = new List<int>(t.Length); for (int i = 0; i < t.Length; i += 3) if (!(gone[t[i]] && gone[t[i + 1]] && gone[t[i + 2]])) { tris.Add(t[i]); tris.Add(t[i + 1]); tris.Add(t[i + 2]); } int dropped = (t.Length - tris.Count) / 3;
+            foreach (var (at, way, s, glass) in bells)
+            {
+                int k = s > 1 ? sides : few; var side = Vector3.Cross(Mathf.Abs(way.y) < .9f ? Vector3.up : Vector3.right, way).normalized; var up = Vector3.Cross(way, side); byte lit = c[glass].a, part = (byte)Mathf.RoundToInt(x[glass].w * 255); var w = lit > 4 ? win[glass] : new Vector2(.5f, 0); float seed = Mathf.Repeat(at.x * 7.13f + at.z * 3.71f, 1);
+                var eye = new Vector4(at.x, at.y, at.z, .054f * s * 1.4f); var wide = eye; wide.w *= 1.55f;
+                void Turned(float[] row, int kind, float ao0, float ao1, float glow0, float glow1, Vector4 l, float tone, float wear)
+                {
+                    int rows = row.Length / 2, from = v.Count; for (int i = 0; i < rows; i++)
+                    {
+                        // Smooth along the curve; the light catches the lip, not the facets.
+                        int a = Mathf.Max(0, i - 1), b = Mathf.Min(rows - 1, i + 1); float dz = row[b * 2] - row[a * 2], dr = row[b * 2 + 1] - row[a * 2 + 1], u = i / (rows - 1f);
+                        for (int j = 0; j <= k; j++)
+                        {
+                            float q = 2 * Mathf.PI * j / k; var e = side * Mathf.Cos(q) + up * Mathf.Sin(q); v.Add(at + (way * row[i * 2] + e * row[i * 2 + 1]) * s); n.Add((e * dz - way * dr).normalized); uv.Add(new Vector2(row[i * 2] * s + seed * 5, q * .06f * s + seed * 3));
+                            c.Add(new Color32((byte)Mathf.Lerp(ao0, ao1, u), (byte)(tone * 255), (byte)(wear * 255), (byte)(lit > 4 ? Mathf.Lerp(glow0, glow1, u) * lit : 0))); x.Add(new Vector4(kind * 16 / 255f, 0, x[glass].z * (kind == Pane ? .4f : 1), part / 255f)); win.Add(new Vector2(w.x, Mathf.Lerp(glow0, glow1, u))); lens.Add(l);
+                        }
+                    }
+                    for (int i = 0; i + 1 < rows; i++) for (int j = 0; j < k; j++) { int a = from + i * (k + 1) + j, b = a + k + 1; foreach (var (p, q, r) in new[] { (a, a + 1, b + 1), (a, b + 1, b) }) { var f = Vector3.Cross(v[q] - v[p], v[r] - v[p]); if (f.sqrMagnitude < 1e-18f) continue; tris.Add(p); if (Vector3.Dot(f, n[p] + n[q] + n[r]) > 0) { tris.Add(q); tris.Add(r); } else { tris.Add(r); tris.Add(q); } } }
+                }
+                Turned(BellOuter, Trim, 150, 235, 0, 0, eye, .55f, .5f); Turned(BellInner, Trim, 225, 90, .03f, .34f, wide, .62f, .2f); Turned(Glass, Pane, 150, 215, 1, 1, eye, .5f, .1f);
+            }
+            m.Clear(); m.indexFormat = IndexFormat.UInt32; m.SetVertices(v); m.SetNormals(n); m.SetColors(c); m.SetUVs(0, uv); m.SetUVs(1, x); m.SetUVs(2, win); m.SetUVs(3, lens); m.SetTriangles(tris, 0); m.RecalculateBounds(); EditorUtility.SetDirty(m);
+            Debug.Log($"AETHERDRIFT {m.name}: {bells.Count} bells turned, {dropped} old triangles out, {tris.Count / 3} now"); return m;
+        }
+
+        /// <summary>The Apex needs a ring that still has most of its lamps. Dark ones stay in runs, as they fail.</summary>
+        static Mesh MoreLamps(Mesh from)
+        {
+            var m = UnityEngine.Object.Instantiate(from); m.name = "Cine" + LitRing; var c = m.colors32; var win = m.uv3; var lens = new List<Vector4>(); m.GetUVs(3, lens); var x = new List<Vector4>(); m.GetUVs(1, x); int woken = 0; var seen = new Dictionary<Vector3, (bool on, float order)>();
+            for (int i = 0; i < c.Length; i++)
+            {
+                int kind = Mathf.RoundToInt(x[i].x * 255 / 16f); if (kind != 6 && kind != 2 || lens[i].w <= 0 || win[i].y <= 0) continue; var at = (Vector3)lens[i];
+                if (!seen.TryGetValue(at, out var s)) { float turn = Mathf.Atan2(at.z, at.x) / (2 * Mathf.PI) * 36 + 50, run = Mathf.Repeat(Mathf.Sin(Mathf.Floor(turn) * 91.7f + Mathf.Floor(new Vector2(at.x, at.z).magnitude * 1.3f) * 17.3f) * 43758.5f, 1), own = Mathf.Repeat(Mathf.Sin(at.x * 311.7f + at.z * 127.1f) * 43758.5f, 1); seen[at] = s = (run < .58f && own < .88f, own); if (s.on) woken++; }
+                if (!s.on || c[i].a > 0) continue; float r = win[i].y; c[i].a = (byte)(Mathf.Lerp(105, 160, s.order) * r); win[i] = new Vector2(Mathf.Repeat(s.order * 7.7f, 1), r);
+            }
+            m.colors32 = c; m.uv3 = win; Debug.Log($"AETHERDRIFT {woken} of {seen.Count} lamps of the ring burn in the Apex"); return Keep(m, LitRing + ".asset");
+        }
 
         /// <summary>The loose twist of cloth behind the Choir's stern: against an empty sky it looks like a hand. Only the films' copy is changed.</summary>
         static Mesh Tucked(Mesh m, float end)
@@ -148,7 +205,7 @@ namespace Aetherdrift.EditorTools
 
         static readonly Dictionary<string, (string file, string coat)[]> Craft = new Dictionary<string, (string, string)[]>
         {
-            ["Vesper"] = new[] { ("Vesper", "VesperHull") }, ["Whisper"] = new[] { ("Whisper", "GuildHull") }, ["Marguerite"] = new[] { ("Marguerite", "MargueriteHull") }, ["Lantern"] = new[] { ("Lantern", "LanternHull") }
+            ["Vesper"] = new[] { ("Vesper", "VesperHull") }, ["Whisper"] = new[] { ("Whisper", "GuildHull") }, ["Marguerite"] = new[] { ("Marguerite", "MargueriteHull") }, ["Lantern"] = new[] { ("Lantern", "LanternHull") }, [LitRing] = new[] { (LitRing, ArtTwo.Parts["LanternBroken"][0].mat) }
         };
 
         /// <summary>One hull with its lamps. lite picks the light mesh, for ships never seen near.</summary>
@@ -239,10 +296,10 @@ namespace Aetherdrift.EditorTools
 
         static Material Glare(string name, bool behind = false, float streak = .10f, float core = .10f) => Mat(name, "Flare", m => { m.SetColor("_Color", Color.black); m.SetFloat("_Lamp", 0); m.SetFloat("_Core", core); m.SetFloat("_Streak", streak); m.SetFloat("_Back", behind ? 3 : 0); m.SetFloat("_Over", 4); });
 
-        static Transform Wreck(Transform parent, Quaternion turn)
+        static Transform Wreck(Transform parent, Quaternion turn, string ring = "LanternBroken")
         {
             var l = new GameObject("Lantern").transform; l.SetParent(parent, false); l.localRotation = turn;
-            Hull(l, "LanternBroken", "Ring", default, default, 1); Hull(l, "LanternDeadHalf", "Dead half", default, default, 1); return l;
+            Hull(l, ring, "Ring", default, default, 1); Hull(l, "LanternDeadHalf", "Dead half", default, default, 1); return l;
         }
 
         static Transform Ark(Transform parent, Vector3 at, Vector3 turn, float size, string module)
@@ -259,7 +316,7 @@ namespace Aetherdrift.EditorTools
             Part(w, "Heart glare", quad, Glare("EndHeartGlare", false, .10f), default, 5f); Part(w, "Heart core", quad, Glare("EndHeartCore", false, 0), default, .42f);
             EndEarth(EndingId.Ghost, w, new Vector3(-210, -40, 150), 78, WoundTowards(new Vector3(.75f, .55f, -.35f), new Vector3(.1f, .3f, 1)), new Vector3(-.55f, .45f, .80f), new Color(.9f, 1f, 1.2f) * .30f, .55f);
             var a = s.Set("Ark"); var ship = Ark(a, default, default, 1, "ModuleGhost"); Hull(ship, "Marguerite", "Marguerite", new Vector3(1.75f, -.55f, 1.1f), new Vector3(0, 4, 12), .55f);
-            EndMoon(EndingId.Ghost, a, new Vector3(-330, -205, 60), 240, new Vector3(-1f, -.35f, .1f), Vector3.up, .05f);
+            var way = new GameObject("Moon way").transform; way.SetParent(a, false); EndMoon(EndingId.Ghost, way, new Vector3(-330, -205, 60), 240, new Vector3(-1f, -.35f, .1f), Vector3.up, .05f);
         }
 
         // ---- Apex ----------------------------------------------------------
@@ -270,10 +327,11 @@ namespace Aetherdrift.EditorTools
             // The opening's own first picture, piece for piece.
             var b = s.Set("Before"); var e = new GameObject("Earth").transform; e.SetParent(b, false); e.localPosition = centre; e.localScale = Vector3.one * 100; e.localRotation = Facing(14f, 41f, new Vector3(-.05f, 1f, -.34f), new Vector3(.15f, .3f, 1f));
             Part(e, "Globe", Had<Mesh>("Globe.asset"), Had<Material>("Earth.mat")); Part(e, "Air", ball, Had<Material>("AtmosphereNear.mat"), scale: 1.010f); Part(b, "Lantern", Had<Mesh>("Lantern.asset"), Had<Material>("LanternHull.mat"), turn: turn, shadows: true); Part(b, "Lantern light", quad, Had<Material>("LanternFlare.mat"), scale: 46);
-            var a = s.Set("After"); var l = Wreck(a, turn); Hull(l, "LanternHeart", "Heart", default, new Vector3(0, 150, 0), .34f);
+            var a = s.Set("After"); var l = Wreck(a, turn, LitRing); Hull(l, "LanternHeart", "Heart", default, new Vector3(0, 150, 0), .34f);
             EndEarth(EndingId.Apex, a, centre, 100, WoundTowards(new Vector3(.62f, .62f, .30f), new Vector3(.3f, .2f, 1f)), new Vector3(-.80f, .30f, -.38f), new Color(1f, .95f, .88f) * 1.6f, 1.6f);
             // The last picture has its own: the wound turned to us, over the shoulder of the ship.
-            var end = EndEarth(EndingId.Apex, a, new Vector3(1.5f, .8f, -19) + new Vector3(.42f, -.66f, 1).normalized * 222, 100, WoundTowards(new Vector3(.72f, .40f, -.45f), new Vector3(.2f, .8f, .4f)), new Vector3(-.80f, .30f, -.38f), new Color(1f, .95f, .88f) * .75f, 2.6f); end.name = "Last Earth"; Rounded(end, "EndAirLast", new Color(.40f, .52f, .68f) * .95f); foreach (string n in new[] { "Rubble", "Veil", "Dust" }) end.Find(n).gameObject.SetActive(false);
+            var way = new GameObject("Last way").transform; way.SetParent(a, false); way.localPosition = new Vector3(1.5f, .8f, -19); var last = new GameObject("Last Earth").transform; last.SetParent(way, false); last.localPosition = new Vector3(.42f, -.66f, 1).normalized * 222;
+            var end = EndEarth(EndingId.Apex, last, default, 100, WoundTowards(new Vector3(.72f, .40f, -.45f), new Vector3(.2f, .8f, .4f)), new Vector3(-.80f, .30f, -.38f), new Color(1f, .95f, .88f) * .75f, 2.6f); Rounded(end, "EndAirLast", new Color(.40f, .52f, .68f) * .95f); foreach (string n in new[] { "Rubble", "Veil", "Dust" }) end.Find(n).gameObject.SetActive(false);
             var ship = Ark(a, EndingApex.ShipAt, EndingApex.ShipTurn, EndingApex.ShipSize, "ModuleApex"); Hull(ship, "Marguerite", "Marguerite", new Vector3(-1.75f, -.55f, 1.1f), new Vector3(0, 4, -12), .55f, lamps: HullLamps("Marguerite", 4, Warm, .03f, 3f));
             Bead(ship, "Bow lamp", new Vector3(.22f, .48f, 4.3f), .11f, 2.6f); Bead(ship, "Chapel lamp", new Vector3(.62f, .62f, 1.0f), .11f, 2.6f);
             var bolt = new Lights(); for (int i = 0; i < 700; i++) { float z = i < 260 ? Mathf.Lerp(.4f, 5f, i / 260f) : 5f + Mathf.Pow((i - 260) / 440f, 1.6f) * 110f; bolt.Add(new Vector3(0, i < 260 ? 1.52f : 1.42f, z), new Color(.75f, .9f, 1.1f), i < 260 ? .10f : .16f, 7f, i / 700f, -1, 0, 1.6f); }
@@ -305,7 +363,7 @@ namespace Aetherdrift.EditorTools
             var quad = Had<Mesh>("Quad.asset"); s.Dust(9000, 30, .030f, 1.0f);
             var sky = s.Set("Sky"); EndEarth(EndingId.Broker, sky, new Vector3(-270, -215, -560), 170, WoundTowards(new Vector3(.05f, .80f, .60f), new Vector3(1, .1f, .1f)), EndingBroker.SunBehind, new Color(1f, .86f, .68f) * 1.5f, .22f); GoldAir(sky.Find("Earth"), "EndAirBroker", 1.0f);
             EndMoon(EndingId.Broker, sky, EndingBroker.SunBehind * 900 + new Vector3(20, -118, 0), 150, new Vector3(.1f, .05f, -1f), Vector3.up, .02f); Part(sky, "Sun", quad, Glare("EndSun", false, .7f, 2f), EndingBroker.SunBehind * 2600, 1500);
-            var ship = s.Set("Ship"); Ark(ship, EndingBroker.ShipAt, EndingBroker.ShipTurn, 1, "ModuleBroker");
+            var ship = s.Set("Ship"); var near = Ark(ship, EndingBroker.ShipAt, EndingBroker.ShipTurn, 1, "ModuleBroker").Find("Vesper").GetComponent<EndingShip>(); near.Skins = near.Skins.Append(Part(near.transform, "Carving", Calm(Windowed("VesperSpire")), near.Skins[0].sharedMaterial, shadows: true).GetComponent<Renderer>()).ToArray();
             GuildFleet(s.Set("Guild"), false, (new Vector3(-9, 1.5f, 3), new Vector3(3, 70, -6), 1.7f), (new Vector3(-3.4f, -1.6f, -2), new Vector3(-2, 96, 5), 1.9f), (new Vector3(1.5f, 2.6f, 7), new Vector3(4, 120, 3), 1.8f), (new Vector3(6.5f, .4f, 1), new Vector3(0, 78, -4), 2.0f), (new Vector3(10, 3.6f, 10), new Vector3(-4, 102, 8), 1.7f), (new Vector3(-6, 5.2f, 13), new Vector3(2, 84, 0), 1.7f));
             CinderFleet(s.Set("Cinder"), ("CinderCrucible", new Vector3(1.5f, .2f, 5), new Vector3(3, 78, -4), 1.35f, false), ("CinderMaul", new Vector3(-7.5f, -1.0f, .5f), new Vector3(-4, 104, 6), 1.0f, false), ("CinderCrow", new Vector3(8.8f, 1.6f, -.5f), new Vector3(3, 64, -9), 1.0f, false), ("CinderCrow", new Vector3(-3, 4.6f, 10), new Vector3(6, 98, 4), 1.0f, true), ("CinderMaul", new Vector3(11, -3.2f, 9), new Vector3(0, 84, 5), 1.0f, true), ("CinderCrow", new Vector3(-12, 3.4f, 12), new Vector3(2, 70, 12), 1.0f, true));
             ChoirFleet(s.Set("Choir"), 1.15f, new Vector3(-4, 96, 5));
@@ -387,6 +445,7 @@ namespace Aetherdrift.EditorTools
                 foreach (bool tall in args.Contains("-both") ? new[] { false, true } : new[] { args.Contains("-portrait") })
                 {
                     int w = tall ? Mathf.RoundToInt(size * 9 / 19.5f) : size, h = tall ? size : Mathf.RoundToInt(size / 1.6f); var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 }; var tex = new Texture2D(w, h, TextureFormat.RGB24, false); d.Main.targetTexture = rt; bool cold = true;
+                    if (args.Contains("-closing")) { d.Main.targetTexture = null; var shot = EndingBlack.Take(d, w, h, true); File.WriteAllBytes($"{folder}/{film.ToString().ToLowerInvariant()}_{(tall ? "p" : "w")}_closing.png", shot.EncodeToPNG()); UnityEngine.Object.DestroyImmediate(shot); UnityEngine.Object.DestroyImmediate(rt); UnityEngine.Object.DestroyImmediate(tex); continue; }
                     foreach (float t in times)
                     {
                         d.Evaluate(t, w, h); if (eyes != null) { var e = eyes[Array.IndexOf(times, t)].Split(',').Select(q => float.Parse(q, CultureInfo.InvariantCulture)).ToArray(); d.Main.transform.position = new Vector3(e[0], e[1], e[2]); d.Main.transform.LookAt(new Vector3(e[3], e[4], e[5])); d.Main.fieldOfView = e[6]; } for (int i = 0; i < (cold ? 3 : 1); i++) d.Main.Render(); cold = false; RenderTexture.active = rt; tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);

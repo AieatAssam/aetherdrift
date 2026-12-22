@@ -10,10 +10,10 @@ namespace Aetherdrift.Cinematic
         protected override float[] Cuts => cuts; static readonly float[] cuts = { 0, 10, 21, 32.5f, Stop, 54, 66.5f };
         public override bool Needs(int shot, string set) => set == (shot == 0 || shot == 2 || shot == 3 ? "Wreck" : "Ark");
 
-        EndingShip ring, half, heart, vesper, module, guest; Transform ark; Renderer glare, core;
+        EndingShip ring, half, heart, vesper, module, guest; Transform ark, moonWay; Renderer glare, core;
         protected override void Bound()
         {
-            ring = Ship("Wreck", "Ring"); half = Ship("Wreck", "Dead half"); heart = Ship("Wreck", "Heart"); vesper = Ship("Ark", "Vesper"); module = Ship("Ark", "Module"); guest = Ship("Ark", "Marguerite"); ark = Root("Ark").Find("Ship");
+            ring = Ship("Wreck", "Ring"); half = Ship("Wreck", "Dead half"); heart = Ship("Wreck", "Heart"); vesper = Ship("Ark", "Vesper"); module = Ship("Ark", "Module"); guest = Ship("Ark", "Marguerite"); ark = Root("Ark").Find("Ship"); moonWay = Root("Ark").Find("Moon way");
             glare = Root("Wreck").Find("Heart glare").GetComponent<Renderer>(); core = Root("Wreck").Find("Heart core").GetComponent<Renderer>();
             guest.gameObject.SetActive(Facts.Answered);
         }
@@ -56,14 +56,16 @@ namespace Aetherdrift.Cinematic
             vesper.Bright = 1.1f; vesper.Band = 0; guest.Lit = 0; guest.LampOn = 0; bool docked = Facts.Docked(Aetherdrift.Core.EndingId.Ghost, shot); if (guest.gameObject.activeSelf != docked) guest.gameObject.SetActive(docked); l.Shape = .85f; l.Dust = 0;
             float slide = shot == 5 ? (t - 54) * .40f : shot == 6 ? 0 : 0; ark.localPosition = shot == 6 ? V(0, -1.2f, 8f + 5.2f * (t - 66.5f) + .16f * Mathf.Pow(t - 66.5f, 2.6f)) : V(0, 0, slide);
             if (shot == 1) { l.Fill = V(.75f, .55f, .1f); l.FillColor = V(.40f, .56f, .85f) * 5f; l.Galaxy = .20f; vesper.Lit = 1; vesper.Bright = 4.5f; vesper.Band = 2.4f; l.Stars = 1.2f; l.SkyTurn = Quaternion.Euler(20, 40, 75); l.Sun = V(-.55f, .75f, -.30f); l.SunColor = V(.55f, .72f, 1f) * 1.7f; }
+            // Upright, the eye stands further round towards her bow; the Moon and the light go round with it, so that she stands against the Moon there too.
+            var round = shot == 1 && Tall ? Quaternion.AngleAxis(-47, Vector3.up) : Quaternion.identity; moonWay.localRotation = round; if (shot == 1 && Tall) { l.Sun = round * l.Sun; l.Fill = round * l.Fill; vesper.Bright = 4.8f; vesper.Band = 3.0f; }
             if (shot == 4)
             {
                 l.Fill = V(-.3f, .85f, -.2f); l.FillColor = V(.42f, .56f, .82f) * 1.6f; l.SkyTurn = SkyFrom(V(-.22f, .28f, .95f), V(-.5f, .8f, .1f)); l.Galaxy = .30f; l.Stars = 1.25f; l.OutFrom = l.BackFrom = Left; l.Fray = .85f;
                 l.Out = Mathf.Lerp(.16f, .84f, Line(40.6f, 46f, t)) * Smooth(40.5f, 40.7f, t); if (t >= 46) l.Out = 1; l.Back = t < 50 ? 0 : t > 54 ? 1 : Mathf.Lerp(.16f, .86f, Line(50, 53.8f, t));
-                float bare = Smooth(42, 46, t) * (1 - Smooth(50.5f, 53.5f, t)); l.FillColor *= (1 - bare) * 6f; l.Ambient *= 1 - bare; l.Sun = V(.3f, .8f, .75f); l.SunColor = V(.55f, .70f, 1f) * .5f * (1 - bare);
+                float bare = Smooth(42, 46, t) * (1 - Smooth(50.5f, 53.5f, t)); l.FillColor *= (1 - bare) * 12f; l.Ambient *= 1 - bare; l.Sun = V(.3f, .8f, .75f); l.SunColor = V(.55f, .70f, 1f) * .5f * (1 - bare);
             }
-            if (shot == 5) { l.Fill = V(-.7f, .6f, .35f); l.FillColor = V(.40f, .55f, .84f) * 7f; l.SkyTurn = SkyFrom(V(-.4f, .8f, .9f), V(-.9f, .1f, .3f)); l.Galaxy = .22f; l.Stars = 1.2f; }
-            if (shot == 6) { l.Fill = V(-.6f, .7f, -.3f); l.FillColor = V(.40f, .55f, .84f) * 4.0f; l.SkyTurn = SkyFrom(V(.8f, .5f, .7f), V(-.5f, .8f, .2f)); l.Galaxy = .24f; l.Stars = 1.15f; }
+            if (shot == 5) { l.Fill = V(-.7f, .6f, .35f); l.FillColor = V(.40f, .55f, .84f) * 14f; l.Ambient *= 1.6f; l.SkyTurn = SkyFrom(V(-.4f, .8f, .9f), V(-.9f, .1f, .3f)); l.Galaxy = .22f; l.Stars = 1.2f; }
+            if (shot == 6) { l.Fill = V(-.6f, .7f, -.3f); l.FillColor = V(.40f, .55f, .84f) * 10f; l.Ambient = V(.30f, .40f, .60f) * 1.1f; l.Shape = .45f; l.SkyTurn = SkyFrom(V(.8f, .5f, .7f), V(-.5f, .8f, .2f)); l.Galaxy = .24f; l.Stars = 1.15f; }
         }
 
         protected override float Breath(int shot, float t) => shot == 1 || shot == 4 || shot == 6 ? 0 : .0022f;
@@ -74,7 +76,7 @@ namespace Aetherdrift.Cinematic
             switch (shot)
             {
                 case 0: k = Line(0, 11, t); return tall ? EndingPose.Mix(new EndingPose(L(6.6f, .55f, -3.6f), L(-.5f, .1f, .2f), 44, 0), new EndingPose(L(6.9f, .75f, -1.6f), L(-.5f, .1f, .2f), 44, 0), k) : EndingPose.Mix(new EndingPose(L(6.3f, .42f, -4.0f), L(-.9f, .0f, 1.0f), 30, 0), new EndingPose(L(6.9f, .62f, -1.4f), L(-.9f, .05f, .6f), 30, 0), k);
-                case 1: return tall ? new EndingPose(V(16f, 1.7f, 12f), V(0, .8f, .3f), 44) : new EndingPose(V(20.5f, 2.2f, 2.6f), V(0, 1.0f, 1.2f), 25);
+                case 1: return tall ? new EndingPose(V(13.6f, 2.3f, 17.4f), V(0, 1.15f, .5f), 44) : new EndingPose(V(20.5f, 2.2f, 2.6f), V(0, 1.0f, 1.2f), 25);
                 case 2: k = Glide(20, 34, t); return tall ? EndingPose.Mix(EndingPose.Along(L(4.6f, 1.3f, -9.4f), V(.02f, .12f, 1), 52, -3), EndingPose.Along(L(4.9f, 1.6f, -7.6f), V(.05f, .12f, 1), 50, -1), k) : EndingPose.Mix(EndingPose.Along(V(6.2f, .3f, -10.2f), V(.02f, .08f, 1), 36, -3), EndingPose.Along(V(6.6f, .7f, -8.4f), V(.07f, .09f, 1), 34, -1), k);
                 case 3: k = Mathf.Pow(Line(32.5f, 40, t), 1.35f); return tall ? EndingPose.Mix(new EndingPose(V(-2.3f, -2.5f, -1.4f), V(0, .1f, 0), 40, 2, .05f), new EndingPose(V(-.80f, -.80f, -.48f), V(0, 0, 0), 38, 0, .05f), k) : EndingPose.Mix(new EndingPose(V(-2.2f, -2.2f, -1.3f), V(.15f, .15f, 0), 36, 3, .05f), new EndingPose(V(-.72f, -.72f, -.43f), V(0, 0, 0), 34, 0, .05f), k);
                 case 4: return tall ? EndingPose.Along(V(12.2f, -2.9f, -32), V(-.36f, .34f, 1), 56) : EndingPose.Along(V(12.2f, -2.2f, -32), V(-.35f, .235f, 1), 36);
@@ -83,6 +85,8 @@ namespace Aetherdrift.Cinematic
             }
         }
 
+        public override float ClosingGain => 1.7f;
+        public override (float, float, float, float) Closing(bool tall) => tall ? (64f, 11f, 0, 1) : (64f, 0, 6f, 1);
         public override float Black(float t)
         {
             if (t < 4) return 1 - Smooth(1.5f, 4f, t);

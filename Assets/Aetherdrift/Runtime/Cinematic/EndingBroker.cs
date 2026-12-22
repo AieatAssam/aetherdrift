@@ -64,7 +64,7 @@ namespace Aetherdrift.Cinematic
 
             if (shot == 1)
             {
-                l.Fill = V(.1f, .5f, -1f); l.FillColor = V(.45f, .56f, .85f) * 2.6f * Mathf.Lerp(1, .04f, Smooth(42.5f, 45.8f, t)); l.PassWay = V(1, .03f, .04f); l.PassDeep = 24; l.PassPush = 13; l.PassAt = Mathf.Lerp(-190, 60, Line(21.5f, 47.5f, t)); l.PassDark = .8f; l.Galaxy = .26f;
+                l.Fill = V(.1f, .5f, -1f); l.FillColor = V(.45f, .56f, .85f) * 5.2f * Mathf.Lerp(1, .04f, Smooth(42.5f, 45.8f, t)); l.PassWay = V(1, .03f, .04f); l.PassDeep = 24; l.PassPush = 13; l.PassAt = Mathf.Lerp(-190, 60, Line(21.5f, 47.5f, t)); l.PassDark = .8f; l.Galaxy = .26f;
                 l.OutFrom = V(-1f, .12f, .28f); l.Out = Mathf.Lerp(.06f, .92f, Line(21.8f, 44.6f, t)); if (t > 45.4f) l.Out = 1; l.FrayMove = (t - 22) * .012f; l.Dust = 1.5f; l.Ambient *= Mathf.Lerp(1, .1f, Smooth(43f, 46f, t));
             }
             if (shot == 3) { l.Fill = V(.45f, .55f, .75f); l.Shape = .55f; l.FillColor = V(.42f, .54f, .84f) * 7f; l.Ambient = V(.30f, .36f, .52f) * 1.3f; l.Dust = .4f; l.Knots = true; l.Galaxy = Tall ? .24f : .55f; l.SkyTurn = SkyFrom(V(.35f, .30f, -1f), V(-.5f, .8f, .1f)); }
@@ -166,6 +166,7 @@ var at = Glided(t); float aside = Mathf.Lerp(.50f, .20f, Ease(1, 14, t));
         }
         public static readonly Vector3 ShipAt = Vector3.zero, ShipTurn = new Vector3(-2, 262, 3);
 
+        public override (float, float, float, float) Closing(bool tall) => tall ? (77f, 14f, 2f, 1) : (77f, 3f, 0, 1);
         public override float Black(float t)
         {
             if (t < 2.4f) return 1 - Smooth(.1f, 2.4f, t);

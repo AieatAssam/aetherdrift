@@ -51,7 +51,9 @@ namespace Aetherdrift.Cinematic
             if (t >= 47) l.PassAt = 400;
             l.OutFrom = V(.02f, -.05f, -1); l.Fray = 1.35f; l.FrayMove = Mathf.Min(t, Stop) * .015f; l.Out = Mathf.Lerp(.13f, .52f, Mathf.Pow(Line(36.4f, 49.5f, t), .9f)) * Smooth(36.2f, 36.5f, t); l.BackFrom = V(.3f, .45f, 1f); l.Back = t < 53.2f ? 0 : Mathf.Lerp(.42f, 1f, Line(53.2f, 61f, t));
 
-            stern.Lit = 0; stern.Shade = Mathf.Lerp(.75f, .012f, Smooth(12f, 32f, t)); stern.KinFrom = V(-.7f, .1f, -.7f).normalized; stern.Kin = V(1f, .56f, .24f) * 3.5f * (1 - cold); stern.NearColor = Color.black; stern.LampOn = 0; stern.Throat = 0; l.Shape = 0;
+            stern.Lit = 0; stern.Shade = Mathf.Lerp(.75f, .34f, Smooth(12f, 32f, t)); stern.KinFrom = V(-.7f, .1f, -.7f).normalized; stern.Kin = V(1f, .56f, .24f) * 3.5f * (1 - cold); stern.NearColor = Color.black; stern.LampOn = 0; stern.Throat = 0; l.Shape = 0;
+            // Nobody is left to light her. When the stars come back they give her spire an edge.
+            if (stopped) { float back = Smooth(53.2f, 60f, t); l.Shape = back; l.Fill = V(-.6f, .55f, -.35f); l.FillColor = V(.46f, .54f, .74f) * Mathf.Lerp(.7f, 34f, back); }
             bool choir = Sold == "Choir", torches = Sold == "Cinder";
             for (int i = 0; i < hulls.Length; i++)
             {
@@ -71,6 +73,7 @@ namespace Aetherdrift.Cinematic
         protected override EndingPose Frame(int shot, float t, bool tall) => // Over our own roofs, looking back: the spire stands black at the right of everything they were to us.
             tall ? EndingPose.Along(V(.62f, 4.05f, 6.6f), V(.02f, -.075f, -1), 52, 0, .05f) : EndingPose.Along(V(1.15f, 3.95f, 6.0f), V(0, -.055f, -1), 36, 0, .05f);
 
+        public override (float, float, float, float) Closing(bool tall) => tall ? (66f, 8f, 0, 1) : (66f, 0, 0, 1);
         public override float Black(float t) => t < 2.2f ? 1 - Smooth(.2f, 2.2f, t) : Smooth(68.4f, 69.9f, t);
     }
 }

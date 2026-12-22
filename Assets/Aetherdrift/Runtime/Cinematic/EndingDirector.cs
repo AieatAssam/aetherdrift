@@ -62,6 +62,13 @@ namespace Aetherdrift.Cinematic
             float power = Mathf.Max(look.SunColor.x, Mathf.Max(look.SunColor.y, look.SunColor.z)); Key.enabled = power > .001f; Key.transform.rotation = Quaternion.LookRotation(-look.Sun);
         }
 
+        /// <summary>Draws the film's closing picture instead of a moment of the film: the one that stays behind the end card.</summary>
+        public float StillGain => Reel.ClosingGain;
+        public void Still(int width, int height)
+        {
+            var s = Reel.Closing(height > width); Evaluate(s.At, width, height); Shader.SetGlobalVector(Fade, Vector4.zero); Main.transform.rotation *= Quaternion.Euler(s.Down, s.Right, 0); Main.fieldOfView *= s.Wide;
+        }
+
         /// <summary>0 nothing has changed, 1 the whole sky has. The noise in the edge needs room at both ends.</summary>
         static float Tide(float k) => k <= 0 ? -.5f : Mathf.Lerp(-.36f, 1.36f, k);
     }
@@ -107,6 +114,10 @@ namespace Aetherdrift.Cinematic
         public abstract void Stage(int shot, float t, ref EndingLook l);
         protected abstract EndingPose Frame(int shot, float t, bool tall);
         public abstract float Black(float t);
+        /// <summary>The second, and how far the eye turns from there (degrees) and opens, for the picture behind the end card. The card's words cover the lower two thirds upright, and a column in the lower half when wide.</summary>
+        public abstract (float At, float Down, float Right, float Wide) Closing(bool tall);
+        /// <summary>How much brighter that picture is shown than in the film. It stands for as long as the card is read.</summary>
+        public virtual float ClosingGain => 1;
         /// <summary>How much the frame breathes, as a share of its field of view. 0 is a camera bolted down.</summary>
         protected virtual float Breath(int shot, float t) => .0030f;
 

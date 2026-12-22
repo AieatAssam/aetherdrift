@@ -16,7 +16,7 @@ namespace Aetherdrift.Cinematic
             ring = Ship("After", "Ring"); half = Ship("After", "Dead half"); heart = Ship("After", "Heart"); vesper = Ship("After", "Vesper"); array = Ship("After", "Array"); guest = Ship("After", "Marguerite"); bolt = Ship("After", "Bolt"); bow = Ship("After", "Bow lamp"); chapel = Ship("After", "Chapel lamp");
             ship = Root("After").Find("Ship"); lantern = Root("After").Find("Lantern"); glare = Root("After").Find("Ring glare").GetComponent<Renderer>(); flash = ship.Find("Muzzle flash").GetComponent<Renderer>(); coreLight = Root("After").Find("Heart core").GetComponent<Renderer>(); first = Root("After").Find("First star").GetComponent<Renderer>();
             lost.Clear(); foreach (int d in order) if (Facts.DeckDark(d)) lost.Add(d);
-            before = Root("Before"); earth = Root("After").Find("Earth"); lastEarth = Root("After").Find("Last Earth"); belt = System.Array.ConvertAll(new[] { "Veil", "Rubble", "Dust" }, n => Root("After").Find("Earth").Find(n).GetComponent<Renderer>()); guest.gameObject.SetActive(Facts.Answered);
+            before = Root("Before"); earth = Root("After").Find("Earth"); lastEarth = Root("After").Find("Last way").Find("Last Earth"); belt = System.Array.ConvertAll(new[] { "Veil", "Rubble", "Dust" }, n => Root("After").Find("Earth").Find(n).GetComponent<Renderer>()); guest.gameObject.SetActive(Facts.Answered);
         }
 
         static readonly float[] beats = { 17.15f, 20.15f, 23.15f, 26.15f };
@@ -55,7 +55,7 @@ namespace Aetherdrift.Cinematic
             Tint(glare, V(.60f, .80f, 1.12f) * power * Wake(t) * .85f); Tint(first, Vector3.zero);
             if (shot == 13) Tint(glare, V(.60f, .80f, 1.12f) * power * .35f);
             bool seen = shot != 6; foreach (Transform x in lantern) if (x.gameObject.activeSelf != seen) x.gameObject.SetActive(seen);
-            if (shot == 7 || shot == 8 || shot == 9) l.FillColor *= 4f; l.Drift = V(-.06f, .02f, .05f) * t; l.Dust = shot >= 8 && shot <= 15 ? 0 : 1.0f;
+            if (shot == 1 || shot == 2) { l.FillColor *= 3.5f; l.Ambient *= 1.8f; } if (shot >= 6 && shot <= 9 || shot == 12 || shot == 14) { l.FillColor *= shot == 6 || shot == 12 ? 7f : shot == 14 ? 5f : shot == 8 ? 22f : 8f; l.Ambient *= shot == 8 ? 5f : 2f; } if (shot == 10 || shot == 11) l.FillColor *= 5f; l.Drift = V(-.06f, .02f, .05f) * t; l.Dust = shot >= 8 && shot <= 15 ? 0 : 1.0f;
 
             // Every beat a deck goes, and a quarter of the sky with it.
             l.OutFrom = Far; float gone = 0; for (int i = 0; i < 4; i++) gone += Smooth(beats[i], beats[i] + 1.7f, t) * (i == 3 ? .40f : .20f); l.Out = gone; l.Fray = .8f;
@@ -76,12 +76,13 @@ namespace Aetherdrift.Cinematic
             {
                 l.SkyTurn = SkyFrom(V(.35f, .30f, 1f), V(-.8f, .6f, 0)); l.Out = 1; l.BackFrom = V(.14f, .16f, 1f); l.Back = Mathf.Lerp(.10f, 1f, Mathf.Pow(Line(51.4f, 57.2f, t), 1.5f)) * Smooth(51.3f, 51.5f, t); l.Fray = 1.15f; l.Galaxy = .26f; l.Knots = true; l.Stars = 1.4f; Tint(first, V(1f, 1.02f, 1.1f) * .55f * Smooth(49.95f, 50.6f, t));
             }
-            foreach (var r in belt) r.enabled = false; bool last = shot == 18; if (lastEarth.gameObject.activeSelf != last) { lastEarth.gameObject.SetActive(last); earth.gameObject.SetActive(!last); }
-            if (shot == 18) { l.Out = 0; l.Stars = 1.0f; l.Galaxy = .22f; l.SunColor *= 3f; l.FillColor *= 3f; l.Ambient *= 2f;
+            foreach (var r in belt) r.enabled = false; lastEarth.parent.localRotation = Tall ? Quaternion.Euler(-6, -19, 0) : Quaternion.identity; lastEarth.localRotation = Tall ? Quaternion.AngleAxis(20, Vector3.up) : Quaternion.identity; lastEarth.localScale = Vector3.one * (Tall ? .72f : 1);     // upright she stands under the ship with her wound in the frame
+            bool last = shot == 18; if (lastEarth.gameObject.activeSelf != last) { lastEarth.gameObject.SetActive(last); earth.gameObject.SetActive(!last); }
+            if (shot == 18) { l.Out = 0; l.Stars = 1.0f; l.Galaxy = .22f; l.SunColor *= 3f; l.FillColor *= 6f; l.Ambient *= 2.5f;
                 // What is left of the ring: iron going from cherry to black while they speak.
-                float warm = Mathf.Exp(-(t - 58.6f) / 7.5f) * (1 - Smooth(66f, 71.8f, t)); ring.Wake = 1.02f; ring.Glow = .42f * Smooth(0, .05f, warm); ring.Heat = .44f * Mathf.Pow(warm, .7f); ring.Base = half.Base = Mathf.Lerp(.02f, .8f, Mathf.Clamp01(warm * 1.6f)); l.Cool = 1; ring.Shade = half.Shade = Mathf.Lerp(.30f, 1, Mathf.Clamp01(warm * 1.6f)); l.Dust = 0;
+                float warm = Mathf.Exp(-(t - 58.6f) / 7.5f) * (1 - Smooth(66f, 71.8f, t)); ring.Wake = 1.02f; ring.Glow = .42f * Smooth(0, .05f, warm); ring.Heat = .44f * Mathf.Pow(warm, .7f); ring.Base = half.Base = Mathf.Lerp(.02f, .8f, Mathf.Clamp01(warm * 1.6f)); l.Cool = 1; ring.Shade = half.Shade = Mathf.Lerp(.30f, 1, Mathf.Clamp01(warm * 1.6f)) ; ring.Thin = half.Thin = heart.Thin = 1 - Line(66.8f, 71.6f, t); l.Dust = 0;
                 int hung = 0; for (int i = 0; i < 6 && hung < 2; i++) if (!Facts.DeckDark(i)) { var one = hung++ == 0 ? bow : chapel; one.transform.localPosition = side[i]; one.LampOn = 1; one.LampGain = 1; } if (hung < 2) chapel.LampOn = 0; if (hung < 1) bow.LampOn = 0; Tint(glare, V(1f, .16f, .04f) * .07f * warm); vesper.KinFrom = V(-1, .2f, .1f).normalized; vesper.Kin = V(1f, .30f, .10f) * 2.2f * warm; ship.localPosition = V(8.0f, 1.5f, -6f); }
-            else { ring.Base = half.Base = ring.Shade = half.Shade = 1; bow.LampOn = chapel.LampOn = 0; ring.Heat = 1; vesper.Kin = Vector3.zero; }
+            else { ring.Base = half.Base = ring.Shade = half.Shade = ring.Thin = half.Thin = heart.Thin = 1; bow.LampOn = chapel.LampOn = 0; ring.Heat = 1; vesper.Kin = Vector3.zero; }
         }
         static readonly Vector3 shipAt = new Vector3(1.8f, -4.7f, -7.5f);
         public static Vector3 ShipAt => shipAt;
@@ -120,6 +121,7 @@ namespace Aetherdrift.Cinematic
         }
         public static readonly Vector3 LanternTurn = new Vector3(14, 20, 9), ShipTurn = new Vector3(-3, 62, 4); public const float ShipSize = .42f;
 
+        public override (float, float, float, float) Closing(bool tall) => tall ? (72.5f, 19f, 1f, .80f) : (72.5f, 10f, 0, .86f);
         public override float Black(float t)
         {
             if (t < 1.2f) return 1 - Smooth(0, 1.1f, t);

@@ -335,7 +335,7 @@ namespace Aetherdrift
             bool film = G.State.Outcome == Outcome.Ending; if (film) yield return Film(prefix);
             for (float t = 0; !hud.EndVisible && t < 20f; t += Time.unscaledDeltaTime) yield return null;
             Expect($"{prefix} shows its end", hud.EndVisible);
-            yield return new WaitForSeconds(1.5f); yield return Shot(prefix + "_zz_end");
+            yield return new WaitForSeconds(3f); yield return Shot(prefix + "_zz_end");
             if (!film) yield break;
             Expect($"{prefix} keeps the voyage", SaveStore.LoadVoyage() != null);
         }

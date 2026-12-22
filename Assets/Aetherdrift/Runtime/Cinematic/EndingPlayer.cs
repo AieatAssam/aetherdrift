@@ -33,7 +33,7 @@ namespace Aetherdrift.Cinematic
 
         void Awake()
         {
-            Application.targetFrameRate = 120; Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            Application.targetFrameRate = 120; Screen.sleepTimeout = SleepTimeout.NeverSleep; Titles.panelSettings.sortingOrder = 100;     // the film before this one may have left it lowered
             var urp = UniversalRenderPipeline.asset;
             if (!Application.isEditor && urp != null) { scaled = urp; fullScale = urp.renderScale; urp.renderScale = Mathf.Min(fullScale, Mathf.Sqrt((Application.isMobilePlatform ? 1.9e6f : 3.4e6f) / Mathf.Max(1, Screen.width * Screen.height))); }
         }
@@ -198,18 +198,49 @@ namespace Aetherdrift.Cinematic
             foreach (var e in effects) e.Source.Stop();
             black.style.opacity = 1; subtitle.style.opacity = 0; skip.style.opacity = 0; yield return null;
             Screen.sleepTimeout = SleepTimeout.SystemSetting; if (Captured != null) { var c = Captured; Captured = null; c(); yield break; }
-            // The black outlives this scene, under the HUD, until the game lifts it or its title comes up.
-            var held = Titles.gameObject.AddComponent<EndingBlack>(); held.Black = black; Titles.transform.SetParent(null); DontDestroyOnLoad(Titles.gameObject); top.style.height = 0; bottom.style.height = 0; Titles.panelSettings.sortingOrder = -10;
+            // The black outlives this scene, under the HUD, and carries the closing picture with it until the game clears it.
+            if (scaled != null) scaled.renderScale = fullScale; var held = Titles.gameObject.AddComponent<EndingBlack>(); held.Hold(Director, black); Titles.transform.SetParent(null); DontDestroyOnLoad(Titles.gameObject); top.style.height = 0; bottom.style.height = 0; Titles.panelSettings.sortingOrder = -10;
             EndingFilm.Finish(early, held);
         }
     }
 
-    /// <summary>The black an ending film leaves under the end card.</summary>
+    /// <summary>
+    /// What an ending film leaves under the end card: black, and on it the film's own last picture, once for each way the screen can be held.
+    /// They are plain textures, not render targets, so they outlive the scene and a trip to the background.
+    /// </summary>
     public sealed class EndingBlack : MonoBehaviour
     {
-        public VisualElement Black; bool lifting;
-        public void Lift() { if (!lifting) { lifting = true; StartCoroutine(Fade()); } }
+        public const string Name = "Ending still";
+        VisualElement picture; Texture2D wide, tall; bool showing; float up; int shown = -1;
+
+        internal void Hold(EndingDirector film, VisualElement black)
+        {
+            int a = Mathf.Max(Screen.width, Screen.height), b = Mathf.Min(Screen.width, Screen.height); float k = Mathf.Min(1, 1800f / a); a = Mathf.RoundToInt(a * k); b = Mathf.RoundToInt(b * k);
+            wide = Take(film, a, b); tall = Take(film, b, a); picture = new VisualElement { name = "still", pickingMode = PickingMode.Ignore }; var s = picture.style;
+            s.position = Position.Absolute; s.left = s.right = s.top = s.bottom = 0; s.opacity = 0; s.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover); s.backgroundPositionX = new BackgroundPosition(BackgroundPositionKeyword.Center); s.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Center); s.backgroundRepeat = new BackgroundRepeat(Repeat.NoRepeat, Repeat.NoRepeat);
+            black.style.opacity = 1; black.Add(picture); Turn();
+        }
+
+        public void Show() => showing = true;
         public void Drop() { if (this != null) Destroy(gameObject); }
-        IEnumerator Fade() { for (float x = 0; x < 1; x += Mathf.Min(Time.unscaledDeltaTime, .05f) / 1.2f) { Black.style.opacity = 1 - Mathf.SmoothStep(0, 1, x); yield return null; } Destroy(gameObject); }
+
+        void Turn() { int way = Screen.width >= Screen.height ? 1 : 0; if (way == shown) return; shown = way; picture.style.backgroundImage = new StyleBackground(way == 1 ? wide : tall); }
+        void Update() { if (picture == null) return; Turn(); if (showing && up < 1) { up = Mathf.Min(1, up + Mathf.Min(Time.unscaledDeltaTime, .05f) / 2f); picture.style.opacity = Mathf.SmoothStep(0, 1, up); } }
+        void OnDestroy() { if (picture != null) picture.style.backgroundImage = StyleKeyword.None; if (wide != null) Destroy(wide); if (tall != null) Destroy(tall); }
+
+        /// <summary>Draws the closing picture once, with no bars, and darkens it where the card's words will stand.</summary>
+        public static Texture2D Take(EndingDirector film, int w, int h, bool keep = false)
+        {
+            film.Still(w, h); var cam = film.Main; var before = cam.targetTexture; var active = RenderTexture.active; var rt = RenderTexture.GetTemporary(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB, 4);
+            cam.targetTexture = rt; for (int i = 0; i < 2; i++) cam.Render(); cam.targetTexture = before; RenderTexture.active = rt;
+            var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = Name, wrapMode = TextureWrapMode.Clamp }; t.ReadPixels(new Rect(0, 0, w, h), 0, 0, false); RenderTexture.active = active; RenderTexture.ReleaseTemporary(rt);
+            float gain = film.StillGain; var p = t.GetPixels32(); bool high = h > w; var across = new float[w]; for (int x = 0; x < w; x++) across[x] = high ? 1 : 1 - Mathf.SmoothStep(0, 1, (Mathf.Abs((x + .5f) / w - .5f) - .20f) / .20f);
+            for (int y = 0; y < h; y++)
+            {
+                float down = 1 - (y + .5f) / h, under = high ? Mathf.SmoothStep(0, 1, (down - .22f) / .16f) : Mathf.SmoothStep(0, 1, (down - .26f) / .22f);
+                for (int x = 0; x < w; x++) { int i = y * w + x; float k = Mathf.Lerp(.90f, high ? .32f : .36f, under * across[x]) * gain; var c = p[i]; p[i] = new Color32((byte)Mathf.Min(255, c.r * k), (byte)Mathf.Min(255, c.g * k), (byte)Mathf.Min(255, c.b * k), 255); }
+            }
+            t.SetPixels32(p); t.Apply(false, !keep); return t;
+        }
     }
 }

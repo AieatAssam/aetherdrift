@@ -3,13 +3,13 @@ Shader "Aetherdrift/Cinematic/Fleet"
 {
     Properties { _DetailNormal ("Detail normal", 2D) = "bump" {} _DetailMask ("Detail mask", 2D) = "white" {} _Micro ("Micro", 2D) = "grey" {} _HullColor ("Hull", Color) = (0.03,0.03,0.035,1) _TrimColor ("Trim", Color) = (0.3,0.2,0.1,1) _PaintColor ("Paint", Color) = (0.3,0.3,0.3,1) [HDR] _GlowColor ("Windows", Color) = (3,1.6,0.6,1) _DetailScale ("Detail scale", Float) = 0.5 _Gloss ("Gloss", Float) = 1 _Lamp ("Lantern", Float) = 0 _Side ("Cull", Float) = 2
         _Lit ("Windows lit", Range(0, 1)) = 0 _Lights ("Window brightness", Float) = 1 _Throat ("Engines", Float) = 0 _Heat ("Heat", Float) = 1 _DecksA ("Decks 1-4", Vector) = (1,1,1,1) _DecksB ("Decks 5-6", Vector) = (1,1,0,0) _Decked ("Has decks", Float) = 0
-        _Near ("A lamp of its own", Vector) = (0,0,0,1) [HDR] _NearColor ("Its colour", Color) = (0,0,0,0) _Wake ("Ring lit up to", Float) = 1 _Cut ("Ring failed: where, how wide, how far", Vector) = (0,0,0,0) _Glow ("Ring", Float) = 0 _One ("One window: where, how near", Vector) = (0,0,0,0) _OneLit ("How lit it is", Float) = 0 _Take ("Share of the scene lamp it takes", Float) = 1 _Shade ("Held in shadow", Float) = 1 _Kin ("Light from the others", Vector) = (0,1,0,0.4) [HDR] _KinColor ("Its colour", Color) = (0,0,0,0) _Base ("How pale the plates are", Float) = 1 _Band ("Light the decks throw on her side", Float) = 0 _Thru ("Cloth the sun shines through", Float) = 0 _OneColor ("One window", Vector) = (1,0.5,0.17,0) }
+        _Near ("A lamp of its own", Vector) = (0,0,0,1) [HDR] _NearColor ("Its colour", Color) = (0,0,0,0) _Wake ("Ring lit up to", Float) = 1 _Cut ("Ring failed: where, how wide, how far", Vector) = (0,0,0,0) _Glow ("Ring", Float) = 0 _One ("One window: where, how near", Vector) = (0,0,0,0) _OneLit ("How lit it is", Float) = 0 _Take ("Share of the scene lamp it takes", Float) = 1 _Shade ("Held in shadow", Float) = 1 _Kin ("Light from the others", Vector) = (0,1,0,0.4) [HDR] _KinColor ("Its colour", Color) = (0,0,0,0) _Base ("How pale the plates are", Float) = 1 _Band ("Light the decks throw on her side", Float) = 0 _Thru ("Cloth the sun shines through", Float) = 0 _OneColor ("One window", Vector) = (1,0.5,0.17,0) _Thin ("How much of it is still there", Float) = 1 }
     SubShader
     {
         Tags { "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry" "RenderType" = "Opaque" }
         HLSLINCLUDE
         #include "CinematicEnding.hlsl"
-        CBUFFER_START(UnityPerMaterial) float4 _HullColor, _TrimColor, _PaintColor, _GlowColor, _DetailNormal_TexelSize, _DetailMask_TexelSize, _Micro_TexelSize; float4 _DecksA, _DecksB, _Near, _NearColor, _Cut, _One; float _DetailScale, _Gloss, _Lamp, _Lit, _Lights, _Throat, _Heat, _Decked, _Wake, _Glow, _OneLit, _Take, _Shade, _Thru, _Base, _Band; float4 _Kin, _KinColor, _OneColor; CBUFFER_END
+        CBUFFER_START(UnityPerMaterial) float4 _HullColor, _TrimColor, _PaintColor, _GlowColor, _DetailNormal_TexelSize, _DetailMask_TexelSize, _Micro_TexelSize; float4 _DecksA, _DecksB, _Near, _NearColor, _Cut, _One; float _DetailScale, _Gloss, _Lamp, _Lit, _Lights, _Throat, _Heat, _Decked, _Wake, _Glow, _OneLit, _Take, _Shade, _Thru, _Base, _Band; float4 _Kin, _KinColor, _OneColor; float _Thin; CBUFFER_END
         ENDHLSL
         Pass
         {
@@ -93,7 +93,7 @@ Shader "Aetherdrift/Cinematic/Fleet"
                     }
                     col += _GlowColor.rgb * pow(max(_Heat, 1e-3), float3(1.0, 2.4, 4.0)) * step(0.02, glow) * glow * on * (0.6 + 0.8 * r1);
                 }
-                return float4(col * _Shade, i.thin);
+                return float4(col * _Shade, i.thin * _Thin);
             }
             ENDHLSL
         }

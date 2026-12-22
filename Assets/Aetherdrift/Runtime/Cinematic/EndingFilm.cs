@@ -57,7 +57,7 @@ namespace Aetherdrift.Cinematic
 
     /// <summary>
     /// The one door to the ending films. Play loads the film's own scene; when it is over, or skipped, the screen stays black
-    /// under the HUD and done runs. Release lifts that black. Heard tells the end card which lines were already spoken.
+    /// under the HUD and done runs. Release brings the film's own closing picture up out of that black, to stand behind the end card; Clear takes it away. Heard tells the end card which lines were already spoken.
     /// </summary>
     public static class EndingFilm
     {
@@ -76,18 +76,21 @@ namespace Aetherdrift.Cinematic
         /// <summary>False when the film is not in this build; then done has already run.</summary>
         public static bool Play(EndingId ending, EndingFacts facts, Action done)
         {
-            Heard.Clear(); Skipped = false; Facts = facts;
+            Clear(); Heard.Clear(); Skipped = false; Facts = facts;
             if (ending == EndingId.None || !Application.CanStreamedLevelBeLoaded(SceneOf(ending))) { Playing = EndingId.None; done?.Invoke(); return false; }
             Playing = ending; EndingFilm.done = done; AudioDirector.StopVoice(); AudioDirector.Music(""); SceneManager.LoadScene(SceneOf(ending)); return true;
         }
 
         internal static void Finish(bool skipped, EndingBlack held)
         {
-            Skipped = skipped; Playing = EndingId.None; if (black != null) black.Drop(); black = held;
+            Skipped = skipped; Playing = EndingId.None; Clear(); black = held;
             var act = done; done = null; act?.Invoke();
         }
 
-        /// <summary>Lifts the black that the film left behind. Safe to call when there is none.</summary>
-        public static void Release() { if (black != null) black.Lift(); black = null; }
+        /// <summary>The end card is open: the last picture of the film comes up behind it, in two seconds. Safe to call twice, or when there is no film.</summary>
+        public static void Release() { if (black != null) black.Show(); }
+
+        /// <summary>Takes the picture and its black away and frees both. Call it on the way to the title.</summary>
+        public static void Clear() { if (black != null) black.Drop(); black = null; }
     }
 }

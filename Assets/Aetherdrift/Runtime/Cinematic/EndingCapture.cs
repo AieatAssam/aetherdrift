@@ -9,12 +9,14 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
+using UnityEngine.UIElements;
 
 namespace Aetherdrift.Cinematic
 {
     /// <summary>
     /// Checks a player build:  Aetherdrift -ending ghost FOLDER   plays the film in real time, logs frame times, quits.
     /// Extras: -endingat 3,12.5,40 (pictures at these seconds); -endingfrom SECONDS; -endingskip press|hold; -endingfacts answered,names_read,mesh_guild,betrayed_choir (the story's own flag names).
+    /// -endingafter: then leaves the film's scene as the game does, and pictures the black, the closing picture coming up, the screen turned, and nothing left after Clear.
     /// Nothing is read from or written to the player's saves.
     /// </summary>
     public sealed class EndingCapture : MonoBehaviour
@@ -54,7 +56,25 @@ namespace Aetherdrift.Cinematic
             Debug.Log("ENDING loudest sample round the cuts, by frame: " + string.Join(" ", fine)); Debug.Log("ENDING loudest sample by second: " + string.Join(" ", heard.Take(82).Select((v, i) => $"{i}:{v:F4}")));
             float film = player != null ? player.Now - first : 0; frames.Sort(); int n = frames.Count;
             if (n > 0) Debug.Log($"ENDING frame ms median {frames[n / 2]:F2} p99 {frames[(int)(n * .99f)]:F2} max {frames[n - 1]:F1} over {n} frames; {slow.Count} over 25 ms: {string.Join(" ", slow.Take(40))}");
-            Debug.Log($"ENDING clock: film {film:F2} s, wall {Time.realtimeSinceStartup - began:F2} s, worst distance from score {drift * 1000:F0} ms"); Debug.Log("ENDING done"); Application.Quit();
+            Debug.Log($"ENDING clock: film {film:F2} s, wall {Time.realtimeSinceStartup - began:F2} s, worst distance from score {drift * 1000:F0} ms"); if (Array.IndexOf(Args, "-endingafter") >= 0) yield return After(); Debug.Log("ENDING done"); Application.Quit();
+        }
+
+        /// <summary>The game's own road from the film to the end card, over a loud colour that must not be seen before Clear.</summary>
+        IEnumerator After()
+        {
+            var film = SceneManager.GetActiveScene(); SceneManager.SetActiveScene(SceneManager.CreateScene("After")); yield return SceneManager.UnloadSceneAsync(film); var c = new GameObject("Eye").AddComponent<Camera>(); c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = Color.magenta; yield return new WaitForSecondsRealtime(.6f);
+            IEnumerator Shoot(string name) { yield return new WaitForEndOfFrame(); var s = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(folder, name + ".png"), s.EncodeToPNG()); Destroy(s); int left = Resources.FindObjectsOfTypeAll<Texture2D>().Count(x => x.name == EndingBlack.Name); Debug.Log($"ENDING after {name}: {Screen.width}x{Screen.height}, {left} pictures held, render scale {UnityEngine.Rendering.Universal.UniversalRenderPipeline.asset.renderScale}"); }
+            int w = Screen.width, h = Screen.height; yield return Shoot("x0_black"); Card(); EndingFilm.Release(); yield return new WaitForSecondsRealtime(.8f); EndingFilm.Release(); yield return Shoot("x1_rising"); yield return new WaitForSecondsRealtime(2f); yield return Shoot("x2_up");
+            Screen.SetResolution(h * h / w, h, false); yield return new WaitForSecondsRealtime(1.2f); yield return Shoot("x3_turned"); Screen.SetResolution(w, h * 3 / 4, false); yield return new WaitForSecondsRealtime(1.2f); yield return Shoot("x4_resized"); EndingFilm.Clear(); EndingFilm.Release(); yield return new WaitForSecondsRealtime(.3f); yield return Shoot("x5_cleared");
+        }
+
+        /// <summary>Words where the game's end card has them, on a panel of the same order as the game's own (0): they must stand over the picture.</summary>
+        static void Card()
+        {
+            var film = FindAnyObjectByType<EndingBlack>().GetComponent<UIDocument>(); var panel = ScriptableObject.CreateInstance<PanelSettings>(); panel.themeStyleSheet = film.panelSettings.themeStyleSheet; panel.sortingOrder = 0; var o = new GameObject("Card"); o.SetActive(false); var d = o.AddComponent<UIDocument>(); d.panelSettings = panel; o.SetActive(true);
+            bool tall = Screen.height > Screen.width; var box = new VisualElement(); box.style.position = Position.Absolute; box.style.left = Length.Percent(tall ? 6 : 31); box.style.right = Length.Percent(tall ? 6 : 31); box.style.top = Length.Percent(tall ? 34 : 50); d.rootVisualElement.Add(box);
+            foreach (var (words, size) in new[] { ("The end card's title", 28), ("Words of the ending, over the film's own last picture. They have to be easy to read on every part of it, for as long as they stand here.", 18), ("Smaller words under them, in the quieter colour the card uses for its notes.", 13) }) { var l = new Label(words); l.style.fontSize = size; l.style.whiteSpace = WhiteSpace.Normal; l.style.marginBottom = 14; l.style.color = (Color)(size == 13 ? new Color32(186, 199, 190, 255) : new Color32(244, 246, 240, 255)); box.Add(l); }
+            Debug.Log($"ENDING after: the film's panel is at {film.panelSettings.sortingOrder}, the card's at {panel.sortingOrder}");
         }
 
         IEnumerator Skip(EndingPlayer player, string how)

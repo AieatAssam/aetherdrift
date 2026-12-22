@@ -67,7 +67,7 @@ namespace Aetherdrift
         public static void NewVoyage() => Go(() => { SaveStore.Clear(); Start(NewCampaign(), Stage.Card); });
         public static void Next() => Go(() => { if (Campaign.Continue()) Stage = Stage.Card; });
         public static void Retry() => Go(() => { if (Campaign.Retry()) Stage = Stage.Play; });
-        public static void ToTitle() => Go(() => { FilmSeen = false; EndingFilm.Release(); Campaign = null; Stage = Stage.Title; });
+        public static void ToTitle() => Go(() => { FilmSeen = false; Campaign = null; Stage = Stage.Title; });
 
         /// <summary>From the title into the game that is already waiting behind it.</summary>
         public static void Resume() { then ??= () => Stage = Campaign.Game.State.Arrived ? Stage.Play : Stage.Card; }
@@ -88,7 +88,7 @@ namespace Aetherdrift
         static void Go(Action change)
         {
             if (then != null) return;
-            then = () => { change(); Open(); Save(); Load(); };
+            then = () => { EndingFilm.Clear(); change(); Open(); Save(); Load(); };
         }
 
         static void Load()
