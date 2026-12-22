@@ -29,9 +29,14 @@ namespace Aetherdrift
 
         // ---- Public API ----------------------------------------------------
 
-        /// <summary>Cross-fades to a cue: prologue, shallows, victory, loss, or "" for silence. Repeating the current cue does nothing.</summary>
+        /// <summary>
+        /// Cross-fades to a cue: prologue, victory, loss, ending_*, a chapter bed (shallows, drift_bed, rim_bed, harbour_bed), or "" for silence.
+        /// Beds loop, with a tension and a sweep layer over them; a chapter without its own borrows those of the Shallows.
+        /// Repeating the current cue does nothing.
+        /// </summary>
         public static void Music(string cue)
         {
+            if (cue != null && cue.EndsWith("_bed")) cue = cue.Substring(0, cue.Length - 4);
             if (Get() is { } d) d.PlayCue(cue ?? "");
         }
 
@@ -45,6 +50,9 @@ namespace Aetherdrift
 
         /// <summary>Speaks a line from Story/voice-lines.csv and ducks the music. Returns its length, or 0 if not recorded.</summary>
         public static float Voice(string lineId) => Get() is { } d ? d.Speak(lineId) : 0f;
+
+        /// <summary>True while a recording is really sounding. On a busy device that can be later than the clock says.</summary>
+        public static bool Speaking => instance != null && instance.voice.isPlaying;
 
         public static void StopVoice()
         {
@@ -62,6 +70,17 @@ namespace Aetherdrift
 
         /// <summary>True once a non-looping cue has played to its end.</summary>
         public static bool CueFinished => instance != null && instance.decks[instance.active].Finished;
+
+        /// <summary>Takes all music down to nothing for as long as one sound lasts. Returns its length, or 0 if it is missing.</summary>
+        public static float Under(string sfxId)
+        {
+            if (!(Get() is { } d) || !(d.Load("Sfx", sfxId) is { } clip)) return 0f;
+            d.hushedUntil = Time.realtimeSinceStartup + clip.length;
+            return clip.length;
+        }
+
+        /// <summary>True while the music is held down by Under.</summary>
+        public static bool Hushed => instance != null && Time.realtimeSinceStartup < instance.hushedUntil;
 
         /// <summary>0 normal, 1 the weight of a sweep: the bed and tension layers go dull and far away.</summary>
         public static void Pressure(float level)
@@ -253,7 +272,7 @@ namespace Aetherdrift
                 if (sources[0].isPlaying) lastSample = sources[0].timeSamples;
 
                 // Equal-power curve, so a cross-fade does not sag in the middle.
-                float level = Mathf.Sin(Gain * Mathf.PI * 0.5f) * owner.duck;
+                float level = Mathf.Sin(Gain * Mathf.PI * 0.5f) * owner.duck * owner.hush;
                 for (int i = 0; i < layers; i++)
                 {
                     float press = Layered && i < 2 ? owner.pressure : 0f;
@@ -284,7 +303,7 @@ namespace Aetherdrift
         Deck[] decks;
         int active;
         string cue = "";
-        float tension, tensionTarget, pressure, pressureTarget, duck = 1f;
+        float tension, tensionTarget, pressure, pressureTarget, duck = 1f, hush = 1f, hushedUntil;
 
         void PlayCue(string next)
         {
@@ -305,8 +324,8 @@ namespace Aetherdrift
             {
                 looped = true;
                 clips.Add(bed);
-                clips.Add(Load("Music", next + "_tension"));
-                clips.Add(Load("Music", next + "_sweep"));
+                clips.Add(Load("Music", next + "_tension") ?? Load("Music", "shallows_tension"));
+                clips.Add(Load("Music", next + "_sweep") ?? Load("Music", "shallows_sweep"));
             }
             if (clips.Count == 0) return;
 
@@ -414,6 +433,7 @@ namespace Aetherdrift
             pressure = Approach(pressure, pressureTarget, pressureTarget > pressure ? 0.5f : 1.8f, dt);
             bool speaking = voice.isPlaying;
             duck = Approach(duck, speaking ? VoiceDuck : 1f, speaking ? 0.12f : 0.7f, dt);
+            hush = Mathf.MoveTowards(hush, Hushed ? 0f : 1f, dt / (Hushed ? 0.15f : 2f));
             foreach (var d in decks) d.Tick(dt);
             foreach (var l in loops.Values)
             {

@@ -225,14 +225,14 @@ namespace Aetherdrift.EditorTools
         }
 
         /// <summary>A settlement on a sphere of the given radius: streets of lamps round a few domes, some ships on approach. Districts go quiet in turn.</summary>
-        static Mesh Station(string name, Vector3 up, float radius, float spread, float from, float to, Color main, int count)
+        static Mesh Station(string name, Vector3 up, float radius, float spread, float from, float to, Color main, int count, float hubSize = 1, float hubLight = 6)
         {
             var l = new Lights(); up.Normalize(); var a = Vector3.Cross(up, Vector3.up).normalized; var b = Vector3.Cross(a, up);
             Vector3 On(float x, float y, float h = .004f) => (up + a * x + b * y).normalized * (radius + h * radius);
             int hubs = 5; var hub = new List<(Vector2 p, float off)>(); for (int i = 0; i < hubs; i++) hub.Add((i == 0 ? Vector2.zero : new Vector2(Gauss(), Gauss() * .7f) * spread * .75f, Mathf.Lerp(from, to, i == 0 ? 1 : R(0, .85f))));
             foreach (var (p, off) in hub)
             {
-                l.Add(On(p.x, p.y, .006f), White, spread * radius * .034f, 6f, off, -1, 0, 2.6f);
+                l.Add(On(p.x, p.y, .006f), White, spread * radius * .034f * hubSize, hubLight, off, -1, 0, Mathf.Lerp(1.3f, 2.6f, hubSize));
                 // A town: dense at the middle, thinning by a power law, broken into quarters by its own noise. No rays.
                 for (int i = 0; i < count / 2; i++)
                 {
@@ -264,6 +264,21 @@ namespace Aetherdrift.EditorTools
             return l.Make("Engines", 8f);
         }
 
+        /// <summary>Finds the thin straight wires of a model and gives each vertex the point on the wire's middle line beside it, with -1 as a mark.</summary>
+        static void Rigging(Vector3[] v, int[] t, Color32[] c, Vector4[] lens)
+        {
+            var root = Enumerable.Range(0, v.Length).ToArray(); int Find(int i) { while (root[i] != i) i = root[i] = root[root[i]]; return i; } var weld = new Dictionary<Vector3Int, int>();
+            for (int i = 0; i < v.Length; i++) { var q = Vector3Int.RoundToInt(v[i] * 2000); if (weld.TryGetValue(q, out int o)) root[Find(i)] = Find(o); else weld[q] = i; }
+            for (int i = 0; i < t.Length; i += 3) { int a = Find(t[i]); root[Find(t[i + 1])] = a; root[Find(t[i + 2])] = a; } int wires = 0;
+            foreach (var g in Enumerable.Range(0, v.Length).GroupBy(Find))
+            {
+                var ids = g.ToArray(); if (ids.Length > 400 || ids.Any(i => c[i].a > 4)) continue; var p0 = v[ids[0]]; var e0 = ids.OrderByDescending(i => (v[i] - p0).sqrMagnitude).First(); var e1 = ids.OrderByDescending(i => (v[i] - v[e0]).sqrMagnitude).First(); var axis = v[e1] - v[e0]; float length = axis.magnitude; if (length < .8f) continue; axis /= length;
+                var mid = ids.Aggregate(Vector3.zero, (s, i) => s + v[i]) / ids.Length; float wide = ids.Max(i => Vector3.ProjectOnPlane(v[i] - mid, axis).magnitude); if (wide > .05f || wide * 40 > length) continue; wires++;
+                foreach (int i in ids) { var on = mid + axis * Vector3.Dot(v[i] - mid, axis); lens[i] = new Vector4(on.x, on.y, on.z, -1); }
+            }
+            Debug.Log($"AETHERDRIFT rigging: {wires} wires");
+        }
+
         /// <summary>A model with one number per window, so a whole window goes dark at once and the ship empties from the bow aft.</summary>
         static Mesh Windowed(string name)
         {
@@ -277,7 +292,8 @@ namespace Aetherdrift.EditorTools
                 for (int i = 0; i < panes.Length; i++) for (int j = 0; j < i; j++) { var a = panes[i].Value; a.Expand(.044f); if (a.Intersects(panes[j].Value)) root[Find(panes[i].Key)] = Find(panes[j].Key); }
             var uv = new Vector2[v.Length]; var given = new Dictionary<int, float>(); float back = m.bounds.min.z, length = m.bounds.size.z;
             for (int i = 0; i < v.Length; i++) if (c[i].a > 4) { int r = Find(i); if (!given.TryGetValue(r, out float g)) given[r] = g = Mathf.Clamp(.60f * R() + .40f * Mathf.Clamp01((v[r].z - back) / length * 1.7f), .004f, .996f); uv[i] = new Vector2(g, c[r].a > 250 && v[r].z < back + .6f && name.StartsWith("Vesper") ? 1 : 0); }       // y marks engine throats
-            m.SetUVs(2, uv); m.name = "Cine" + name; Debug.Log($"AETHERDRIFT {name}: {given.Count} lamps"); return Keep(m, name + ".asset");
+            m.SetUVs(2, uv); if (name.StartsWith("Lantern")) { var lens = new Vector4[v.Length]; for (int i = 0; i < v.Length; i++) if (c[i].a > 4) { var s = span[Find(i)]; lens[i] = new Vector4(s.center.x, s.center.y, s.center.z, s.extents.magnitude); } Rigging(v, t, c, lens); m.SetUVs(3, lens); }       // each lamp knows its middle, so it can be bright there and fall off
+            m.name = "Cine" + name; Debug.Log($"AETHERDRIFT {name}: {given.Count} lamps"); return Keep(m, name + ".asset");
         }
 
         // ---- Scene ---------------------------------------------------------
@@ -338,8 +354,8 @@ namespace Aetherdrift.EditorTools
 
             var (rift, cracks, sections) = Rift(); var (riftLine, riftHole) = RiftMaps(rift, cracks, sections);
             void Water(Material m) { m.SetTexture("_Surface", Tex("CinematicEarthSurface")); m.SetTexture("_Lights", Tex("CinematicEarthLights")); m.SetTexture("_Clouds", Tex("CinematicEarthClouds")); m.SetTexture("_Grid", Tex("CinematicEarthGrid")); m.SetTexture("_Rock", rock); m.SetTexture("_NearSurface", Tex("CinematicNearSurface")); m.SetTexture("_NearLights", Tex("CinematicNearLights")); m.SetTexture("_NearClouds", Tex("CinematicNearClouds")); m.SetTexture("_RiftLine", riftLine); m.SetTexture("_RiftHole", riftHole); }
-            var earthMat = Mat("Earth", "Earth", Water); var airMat = Mat("Atmosphere", "Atmosphere"); var airNear = Mat("AtmosphereNear", "Atmosphere", m => { m.SetFloat("_Scale", .0026f); m.SetFloat("_Top", 1.016f); m.SetFloat("_Band", .0105f); m.SetFloat("_Dawn", 1); });
-            var arcShard = Mat("ArcShards", "Shard", m => m.SetTexture("_Rock", rock)); var ejectaMat = Mat("Ejecta", "Ejecta"); var arcDust = Mat("ArcDust", "Ejecta", m => { m.SetFloat("_Arc", 1); m.SetFloat("_Gain", 2.0f); }); var sheetMat = Mat("Sheets", "Sheet", m => m.SetTexture("_Rock", rock));
+            var earthMat = Mat("Earth", "Earth", Water); var airMat = Mat("Atmosphere", "Atmosphere"); var airNear = Mat("AtmosphereNear", "Atmosphere", m => { m.SetFloat("_Scale", .0011f); m.SetFloat("_Top", 1.010f); m.SetFloat("_Band", .0070f); m.SetFloat("_Dawn", 1); });
+            var ejectaMat = Mat("Ejecta", "Ejecta"); var sheetMat = Mat("Sheets", "Sheet", m => { m.SetTexture("_Rock", rock); m.SetFloat("_Gain", .12f); });
             var wisps = Tex("Wisps");
             var gas = Mat("LastGas", "Haze", m => { m.SetTexture("_Wisps", wisps); m.SetColor("_Color", new Color(.002f, .016f, .013f)); m.SetColor("_Color2", new Color(.012f, .11f, .075f)); m.SetFloat("_Density", .40f); });
             var starMat = Mat("ProStars", "Points", m => { m.SetFloat("_Sky", 1); m.SetFloat("_Gain", 1.0f); m.renderQueue = 2950; }); var lampMat = Mat("Lamps", "Points", m => m.SetFloat("_Gain", 1f));
@@ -353,7 +369,7 @@ namespace Aetherdrift.EditorTools
             var hull = Mat("VesperHull", "Hull", m => Plate(m, new Color(.0085f, .0105f, .0135f), new Color(.20f, .145f, .095f), new Color(.24f, .25f, .25f), new Color(11f, 4.6f, 1.2f), .4f, 1f));
             var lanternHull = Mat("LanternHull", "Hull", m => { Plate(m, new Color(.26f, .27f, .28f), new Color(.52f, .38f, .20f), new Color(.62f, .60f, .55f), new Color(7f, 8.5f, 11f), .5f, 1f); m.SetFloat("_Lamp", 1); });
 
-            var globe = Globe(7); var crusts = Crusts(sections); var ejecta = Ejecta(rift); var sheets = Sheets(rift); var arcS = ArcShards(); var arcD = ArcDust();
+            var globe = Globe(7); var crusts = Crusts(sections); var ejecta = Ejecta(rift); var sheets = Sheets(rift); SpentDraws();
             var vesper = Windowed("Vesper"); var vesperLite = Windowed("Vesper_Lite"); var lantern = Windowed("Lantern"); var stars = Stars();
 
             var sets = new GameObject[Enum.GetValues(typeof(Shot)).Length];
@@ -361,7 +377,7 @@ namespace Aetherdrift.EditorTools
             Transform Earth(Transform set, Vector3 at, float radius, Quaternion turn, bool breaks = false, bool near = false, bool risen = true)
             {
                 var e = new GameObject("Earth") { layer = set.gameObject.layer }.transform; e.SetParent(set, false); e.localPosition = at; e.localScale = Vector3.one * radius; e.localRotation = turn;
-                Part(e, "Globe", globe, earthMat); Part(e, "Air", ball, near ? airNear : airMat, scale: near ? 1.016f : 1.03f); if (!breaks) return e;
+                Part(e, "Globe", globe, earthMat); Part(e, "Air", ball, near ? airNear : airMat, scale: near ? 1.010f : 1.03f); if (!breaks) return e;
                 Part(e, "Crust", crusts, earthMat); if (risen) Part(e, "Sheets", sheets, sheetMat); if (risen) Part(e, "Ejecta", ejecta, ejectaMat); return e;
             }
             Transform LanternAt(Transform set, Quaternion turn, Vector3 at = default, float scale = 1)
@@ -380,28 +396,31 @@ namespace Aetherdrift.EditorTools
             var set1 = Set(Shot.Lantern); var centre = new Vector3(6, -113, 42); Earth(set1, centre, 100, Facing(14f, 41f, new Vector3(-.05f, 1f, -.34f), new Vector3(.15f, .3f, 1f)), near: true);
             LanternAt(set1, Quaternion.Euler(14, 20, 9)); Part(set1, "Lantern light", quad, lampFlare, scale: 46); Calls(set1);
             // 18-25: from below, looking out.
-            var set2 = Set(Shot.Waiting); LanternAt(set2, Quaternion.Euler(-66, 14, 0)); Part(set2, "Lantern light", quad, lampFlare, scale: 46); Calls(set2);
+            var set2 = Set(Shot.Waiting); Earth(set2, new Vector3(40, -97, 85), 100, Facing(9f, 47f, new Vector3(-.22f, .78f, -.59f), new Vector3(0, .6f, .8f)), near: true); LanternAt(set2, Quaternion.Euler(-66, 14, 0)); Part(set2, "Lantern light", quad, Mat("LanternOutFlare", "Flare", m => { m.SetColor("_Color", new Color(.62f, .68f, .80f)); m.SetFloat("_Lamp", 1); m.SetFloat("_Core", .10f); m.SetFloat("_Streak", .35f); m.SetFloat("_Back", 7); }), scale: 60); Calls(set2);
             // 25-42: the outer stations.
             var tri = Set(Shot.Triton); var ice = Mat("Triton", "Body", m => { m.SetTexture("_Moon", moonTex); m.SetTexture("_Rock", rock); m.SetFloat("_Kind", 1); m.SetColor("_Color", new Color(.62f, .55f, .54f)); });
             Part(tri, "Triton", ball, ice, new Vector3(-1.5f, -13.5f, 4), 14, Quaternion.Euler(20, 40, 0)); Part(tri, "Neptune", ball, Mat("Neptune", "Body", m => { m.SetTexture("_Rock", rock); m.SetTexture("_Moon", moonTex); m.SetFloat("_Kind", 4); m.SetColor("_Color", Color.white); }), new Vector3(150, 62, 420), 92, Quaternion.Euler(24, 0, -28));
-            Part(tri, "Station", Station("TritonLamps", new Vector3(.10f, 1f, -.42f), 14, .11f, 27.8f, 29.0f, Cool, 220), lampMat, new Vector3(-1.5f, -13.5f, 4)); Part(tri, "Sun", quad, sunFlare, new Vector3(-820, 160, 480) * 1.0f, 60);
-            var tit = Set(Shot.Titan); Part(tit, "Titan", ball, Mat("Titan", "Body", m => { m.SetTexture("_Rock", rock); m.SetTexture("_Moon", moonTex); m.SetFloat("_Kind", 2); m.SetColor("_Color", new Color(.86f, .56f, .27f)); }), new Vector3(-5.5f, -4.5f, 6), 8.2f);
-            var saturn = Part(tit, "Saturn", ball, Mat("Saturn", "Body", m => { m.SetTexture("_Rock", rock); m.SetTexture("_Moon", moonTex); m.SetFloat("_Kind", 3); m.SetColor("_Color", new Color(1f, .86f, .66f)); }), new Vector3(66, 25, 420), 21, Quaternion.Euler(-9, 0, 20));
-            Part(saturn.transform, "Rings", Annulus(1.24f, 2.27f), Mat("SaturnRings", "Body", m => { m.SetTexture("_Rock", rock); m.SetTexture("_Moon", moonTex); m.SetFloat("_Kind", 5); m.SetColor("_Color", new Color(.88f, .76f, .58f)); m.SetFloat("_Src", 1); m.SetFloat("_Dst", 10); m.SetFloat("_Z", 0); m.SetFloat("_Cull", 0); m.renderQueue = 3001; }));
-            Part(tit, "Station", Station("TitanLamps", new Vector3(.42f, .60f, -.70f), 8.2f, .13f, 31.9f, 33.0f, Warm, 200), lampMat, new Vector3(-5.5f, -4.5f, 6));
+            Part(tri, "Station", Station("TritonLamps", new Vector3(.10f, 1f, -.42f), 14, .11f, 27.8f, 29.0f, Cool, 220, .34f, 4.5f), lampMat, new Vector3(-1.5f, -13.5f, 4)); Part(tri, "Sun", quad, sunFlare, new Vector3(-820, 160, 480) * 1.0f, 60);
+            var tit = Set(Shot.Titan); Part(tit, "Titan", ball, Mat("Titan", "Body", m => { m.SetTexture("_Rock", rock); m.SetTexture("_Moon", moonTex); m.SetFloat("_Kind", 2); m.SetColor("_Color", new Color(.80f, .665f, .455f)); }), new Vector3(-5.5f, -4.5f, 6), 8.2f);
+            Part(tit, "Haze", ball, Mat("TitanHaze", "Shell", m => { m.SetFloat("_Top", 1.09f); m.SetFloat("_Scale", .0125f); m.SetColor("_Color", new Color(.120f, .088f, .085f, .8f)); m.SetFloat("_BandAt", .043f); m.SetFloat("_BandWide", .0055f); m.SetColor("_BandColor", new Color(.026f, .029f, .062f)); m.SetFloat("_Dusk", .42f); }), new Vector3(-5.5f, -4.5f, 6), 8.2f * 1.09f);
+            var saturn = Part(tit, "Saturn", ball, Mat("Saturn", "Body", m => { m.SetTexture("_Rock", rock); m.SetTexture("_Moon", moonTex); m.SetFloat("_Kind", 3); m.SetColor("_Color", new Color(1f, .955f, .87f)); }), new Vector3(66, 25, 420), 21, Quaternion.Euler(-9, 0, 20));
+            Part(saturn.transform, "Rings", Annulus(1.24f, 2.27f), Mat("SaturnRings", "Body", m => { m.SetTexture("_Rock", rock); m.SetTexture("_Moon", moonTex); m.SetFloat("_Kind", 5); m.SetColor("_Color", new Color(.80f, .75f, .66f)); m.SetFloat("_Src", 1); m.SetFloat("_Dst", 10); m.SetFloat("_Z", 0); m.SetFloat("_Cull", 0); m.renderQueue = 3001; }));
+            Station("TitanLamps", new Vector3(.42f, .60f, -.70f), 8.2f, .13f, 31.9f, 33.0f, Warm, 200);       // drawn again below on its own numbers; this keeps every later shot as it was
+            var before = random; random = new System.Random(61); Part(tit, "Station", Station("TitanLamps", new Vector3(-.38f, .50f, -.78f), 8.2f, .15f, 31.9f, 33.0f, Warm, 260), lampMat, new Vector3(-5.5f, -4.5f, 6)); random = before;
             var cer = Set(Shot.Ceres); Part(cer, "Ceres", ball, Mat("Ceres", "Body", m => { m.SetTexture("_Moon", moonTex); m.SetTexture("_Rock", rock); m.SetFloat("_Kind", 0); m.SetColor("_Color", new Color(.60f, .58f, .57f)); m.SetFloat("_Relief", 1.25f); }), new Vector3(-1, -3.8f, 2), 5.2f, Quaternion.Euler(30, 200, 10));
             Part(cer, "Station", Station("CeresLamps", new Vector3(.34f, .62f, -.60f), 5.2f, .16f, 36.1f, 37.5f, Warm, 260), lampMat, new Vector3(-1, -3.8f, 2)); Part(cer, "Sun", quad, sunFlare, new Vector3(-600, 340, 420), 95);
             // 42-54: beside the Lantern, looking out.
             var so = Set(Shot.StarsOut); LanternAt(so, Quaternion.Euler(-9, 30, 16)); Part(so, "Lantern light", quad, Mat("LanternSideFlare", "Flare", m => { m.SetColor("_Color", new Color(1.12f, 1.18f, 1.32f)); m.SetFloat("_Lamp", 1); m.SetFloat("_Core", .10f); m.SetFloat("_Streak", .10f); m.SetFloat("_Back", 7); }), scale: 26); Calls(so);
             // 54-64: the Moon's night side, lit by the Earth, and the ship.
             var ms = Set(Shot.MoonShadow); var moonMat = Mat("Moon", "Body", m => { m.SetTexture("_Moon", moonTex); m.SetTexture("_Rock", rock); m.SetFloat("_Kind", 0); m.SetColor("_Color", new Color(.42f, .42f, .43f)); });
-            Part(ms, "Moon", ball, moonMat, new Vector3(60, -128, 175), 150, Quaternion.Euler(15, 100, 30)); Ship(ms, Vector3.zero, Quaternion.Euler(0, 62, 0));
+            Part(ms, "Moon", ball, moonMat, new Vector3(60, -119.5f, 175), 150, Quaternion.Euler(15, 100, 30)); Ship(ms, Vector3.zero, Quaternion.Euler(0, 62, 0));
             // 64-84: Earth, wide. Africa, Arabia and Europe face us.
             var wideTurn = Facing(27f, 24f, new Vector3(-.03f, .06f, -1f), new Vector3(.16f, 1f, 0));
             var le = Set(Shot.LastEvening); var wide = Earth(le, Vector3.zero, 10, wideTurn, true); var far = LanternAt(le, Quaternion.Euler(20, 30, 10), new Vector3(9.6f, 5.0f, -9.5f), .032f); Part(far, "Lantern light", quad, lampFar, scale: 9f / .032f * .55f);
             // 84-95: what is left.
-            var af = Set(Shot.Aftermath); var ruin = Earth(af, new Vector3(20, 12.7f, 210), 26, Quaternion.LookRotation(new Vector3(0.89309f, -0.41044f, -0.18418f), new Vector3(0.43603f, 0.89053f, 0.12978f)), true, risen: false); var ring = new GameObject("Arc") { layer = af.gameObject.layer }.transform; ring.SetParent(af, false); ring.localPosition = ruin.localPosition; ring.localScale = Vector3.one * 26; ring.localRotation = Quaternion.LookRotation(new Vector3(0.13250f, -0.39026f, -0.91112f), new Vector3(0.40032f, 0.86199f, -0.31100f));
-            Part(ring, "Rubble", arcS, arcShard); Part(ring, "Dust", arcD, arcDust); Part(ring, "Callers", Callers(), lampMat); Ship(af, new Vector3(0, -.4f, 0), Quaternion.Euler(0, 74, 0));
+            var af = Set(Shot.Aftermath); var ruin = BrokenEarth(af, 29, 0, PrologueDirector.RuinSun, new Color(1f, .945f, .88f) * 2.75f, "Film", true); ruin.localPosition = new Vector3(20, 12.2f, 210); ruin.localRotation = WoundTowards(new Vector3(.17440f, .86885f, -.46335f), new Vector3(.14725f, .19697f, .96929f));
+            var ring = new GameObject("Arc") { layer = af.gameObject.layer }.transform; ring.SetParent(af, false); ring.localPosition = ruin.localPosition; ring.localScale = Vector3.one * 26; ring.localRotation = Quaternion.LookRotation(new Vector3(0.13250f, -0.39026f, -0.91112f), new Vector3(0.40032f, 0.86199f, -0.31100f));
+            Part(ring, "Callers", Callers(), lampMat); Ship(af, new Vector3(0, -.4f, 0), Quaternion.Euler(0, 74, 0));
             // 95-112: into the green.
             var ru = Set(Shot.Rule); Ship(ru, Vector3.zero, Quaternion.Euler(0, 128, 0)); Part(ru.Find("Vesper"), "Engines", Engines(), lampMat); Part(ru, "Gas", Gas(), gas);
 
@@ -430,7 +449,7 @@ namespace Aetherdrift.EditorTools
         public static void Stills()
         {
             ShaderUtil.allowAsyncCompilation = false; var args = Environment.GetCommandLineArgs(); string Arg(string n, string d) { int i = Array.IndexOf(args, n); return i < 0 || i + 1 >= args.Length ? d : args[i + 1]; }
-            if (args.Contains("-rebuild")) Setup(); else EditorSceneManager.OpenScene(ScenePath);
+            if (args.Contains("-rebuild")) Setup(); if (args.Contains("-ruin")) RuinStills(); if (args.Contains("-times")) EditorSceneManager.OpenScene(ScenePath);
             string folder = Arg("-stills", "Stills"); Directory.CreateDirectory(folder); int size = int.Parse(Arg("-size", "1600"));
             QualitySettings.SetQualityLevel(Array.FindIndex(QualitySettings.names, q => q.Contains("Mobile") == args.Contains("-phone")), true);
             var d = UnityEngine.Object.FindAnyObjectByType<PrologueDirector>(); d.enabled = false; d.enabled = true; d.SendMessage("OnDisable", SendMessageOptions.DontRequireReceiver); d.SendMessage("OnEnable", SendMessageOptions.DontRequireReceiver);

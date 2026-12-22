@@ -7,33 +7,28 @@ using UnityEngine.UIElements;
 
 namespace Aetherdrift
 {
-    /// <summary>Bottom sheet, transmissions and shortcuts. Reads the simulation; never changes rules.</summary>
+    /// <summary>
+    /// The whole interface. Reads the simulation; never changes rules. This file holds the frame: readings, layout and keys.
+    /// HudOrders has what can be done, HudSpeech who is talking, HudScreens the cards, the ends, the title and the chapter's name.
+    /// </summary>
     [RequireComponent(typeof(UIDocument))]
-    public sealed class HudController : MonoBehaviour
+    public sealed partial class HudController : MonoBehaviour
     {
-        VisualElement root, safe, sheet, card, choices, end, tooltip, cardLines, endLines, subtitle;
-        Label turn, orders, isotopes, alloy, signature, camo, sweep, log, nodeName, nodeInfo, hint, cardTitle, cardNote, endTitle, endBody, endNote, tooltipText, subtitleSpeaker, subtitleText;
-        Button scan, harvest, trade, endTurn, drift, post, refit, mute, quiet, hot;
-        VisualElement harvestRow, actionRow, contacts, refitList, head, top, foot;
+        UIDocument doc;
+        VisualElement root, safe, sheet, card, choices, end, titles, naming, curtain, tooltip, cardLines, endLines, subtitle;
+        Label turn, turnKey, orders, isotopes, alloy, signature, camo, sweep, status, log, nodeName, nodeInfo, hint, tooltipText, subtitleSpeaker, subtitleText;
+        Button endTurn, mute;
+        VisualElement actionRow, special, contacts, pickList, top, foot;
         readonly Dictionary<Button, string> tips = new Dictionary<Button, string>();
         readonly Queue<string> lines = new Queue<string>();
-        bool harvestOpen, refitOpen, held;
+        bool held;
 
         /// <summary>Real time, because recordings play in real time. The frame clock falls behind when the window is hidden.</summary>
         static float Clock => Time.realtimeSinceStartup;
 
-        // Speech. Short lines queue as subtitles; a card's own lines are read out in order.
-        const float LongestWait = 20f; // a safety net; the line itself is what a card waits for
-        readonly Queue<LineDef> subtitles = new Queue<LineDef>(), reading = new Queue<LineDef>();
-        float voiceEnds, subtitleUntil, readAt, cardDue;
-        /// <summary>How long the card has been up. A slow frame counts as a short one: the player saw it only once.</summary>
-        float cardSeen;
-        LineDef speaking;
-        string cardFor = "", cardOpen = "";
-        Outcome endOpen;
-
         /// <summary>True once a card is on screen, which can be a moment after the event was raised.</summary>
         public bool CardVisible => cardOpen != "";
+        public bool EndVisible => endOpen != Outcome.None;
         public bool SubtitleVisible => subtitle.style.display == DisplayStyle.Flex;
         /// <summary>Stands in for a notch and home indicator in scripted checks.</summary>
         public static Rect? SafeAreaOverride;
@@ -41,36 +36,46 @@ namespace Aetherdrift
         Vector2Int lastScreen;
 
         GameRoot Root => GameRoot.Instance;
-        GameStateManager Game => Root.Game;
+        GameStateManager Game => Root != null ? Root.Game : null;
         string Selected => Root.SelectedNodeId;
+        /// <summary>True while the chapter is running and nothing is over it.</summary>
+        bool Live => Game.State.Outcome == Outcome.None;
 
         void OnEnable()
         {
-            var doc = GetComponent<UIDocument>();
+            doc = GetComponent<UIDocument>();
             // A cursor needs less room than a thumb.
             if (!Application.isEditor && !Application.isMobilePlatform) doc.panelSettings.referenceDpi = 215;
             root = doc.rootVisualElement;
             T Q<T>(string n) where T : VisualElement => root.Q<T>(n);
-            safe = Q<VisualElement>("safe"); sheet = Q<VisualElement>("sheet");
+            safe = Q<VisualElement>("safe"); sheet = Q<VisualElement>("sheet"); curtain = Q<VisualElement>("curtain");
             card = Q<VisualElement>("card-layer"); choices = Q<VisualElement>("choices"); end = Q<VisualElement>("end-layer");
+            titles = Q<VisualElement>("title-layer"); naming = Q<VisualElement>("chapter-layer");
             tooltip = Q<VisualElement>("tooltip"); tooltipText = Q<Label>("tooltip-text");
-            turn = Q<Label>("turn"); isotopes = Q<Label>("isotopes"); alloy = Q<Label>("alloy"); signature = Q<Label>("signature");
-            camo = Q<Label>("camo"); sweep = Q<Label>("sweep"); log = Q<Label>("log");
+            turn = Q<Label>("turn"); turnKey = Q<Label>("turn-key"); isotopes = Q<Label>("isotopes"); alloy = Q<Label>("alloy"); signature = Q<Label>("signature");
+            camo = Q<Label>("camo"); sweep = Q<Label>("sweep"); status = Q<Label>("status"); log = Q<Label>("log");
             nodeName = Q<Label>("node-name"); nodeInfo = Q<Label>("node-info"); hint = Q<Label>("hint");
-            cardTitle = Q<Label>("card-title"); cardNote = Q<Label>("card-note"); cardLines = Q<VisualElement>("card-lines"); endLines = Q<VisualElement>("end-lines"); endNote = Q<Label>("end-note");
             orders = Q<Label>("orders"); subtitle = Q<VisualElement>("subtitle"); subtitleSpeaker = Q<Label>("subtitle-speaker"); subtitleText = Q<Label>("subtitle-text");
-            endTitle = Q<Label>("end-title"); endBody = Q<Label>("end-body");
-            harvestRow = Q<VisualElement>("harvest-row"); contacts = Q<VisualElement>("contacts"); actionRow = Q<VisualElement>("action-row"); head = Q<VisualElement>("sheet-head"); top = Q<VisualElement>("top"); foot = Q<VisualElement>("foot"); refitList = Q<VisualElement>("refit-list");
-            scan = Bind("scan", DoScan); harvest = Bind("harvest", ToggleHarvest); trade = Bind("trade", DoTrade);
-            endTurn = Bind("end-turn", DoEndTurn); drift = Bind("drift", DoDrift); post = Bind("post", DoPost); refit = Bind("refit", ToggleRefit); mute = Bind("mute", ToggleMute);
+            contacts = Q<VisualElement>("contacts"); actionRow = Q<VisualElement>("action-row"); special = Q<VisualElement>("special"); pickList = Q<VisualElement>("pick-list");
+            top = Q<VisualElement>("top"); foot = Q<VisualElement>("foot"); cardLines = Q<VisualElement>("card-lines"); endLines = Q<VisualElement>("end-lines");
+            endTurn = Bind("end-turn", EndTurn); mute = Bind("mute", ToggleMute);
             mute.generateVisualContent += DrawSpeaker;
-            Bind("back", () => { harvestOpen = false; AudioDirector.Sfx("ui_tap"); Refresh(); });
-            quiet = Bind("quiet", () => DoHarvest(HarvestMode.Quiet)); hot = Bind("hot", () => DoHarvest(HarvestMode.Hot));
-            foreach (var e in new[] { sheet, subtitle, card.Q<VisualElement>(className: "card"), end.Q<VisualElement>(className: "card"), refitList }) e.AddToClassList("fade");
-            foreach (var e in new VisualElement[] { harvestRow, actionRow, sweep, log, nodeInfo }) { e.AddToClassList("fade"); e.AddToClassList("still"); }
+            contactCells = new Cells(this, contacts, "contact", false); actionCells = new Cells(this, actionRow, "action", false, endTurn);
+            specialCells = new Cells(this, special, "order", true); pickCells = new Cells(this, pickList, "module", true); choiceCells = new Cells(this, choices, "choice", true);
+            BindScreens();
+            foreach (var e in new[] { sheet, subtitle, card.Q<VisualElement>(className: "card"), end.Q<VisualElement>(className: "card"), pickList, titles, naming }) e.AddToClassList("fade");
+            foreach (var e in new VisualElement[] { sweep, log, nodeInfo }) { e.AddToClassList("fade"); e.AddToClassList("still"); }
             root.Query(className: "fade").ForEach(e => Show(e, e.ClassListContains("card"))); // nothing is up until Refresh says so
+            foreach (var e in new[] { top, foot, mute }) Show(e, false);
             counters = new[] { new Counter(signature), new Counter(camo, "%"), new Counter(isotopes), new Counter(alloy) };
-            Bind("restart", () => { AudioDirector.Sfx("ui_tap"); Root.Restart(); });
+            // A scene that opens behind black must be black in its very first frame.
+            DrawCurtain();
+        }
+
+        void DrawCurtain()
+        {
+            curtain.style.opacity = Mathf.SmoothStep(0f, 1f, Journey.Dark); Show(curtain, Journey.Dark > 0f);
+            curtain.pickingMode = Journey.Leaving ? PickingMode.Position : PickingMode.Ignore;
         }
 
         // ---- Soft backings ------------------------------------------------
@@ -99,7 +104,7 @@ namespace Aetherdrift
             backedWide = wide;
             foreach (var t in backings) Destroy(t);
             backings.Clear();
-            Back(top, wide ? .42f : .80f, false, wide, false, true);     // light: the star shines through it on a wide screen
+            Back(top, wide ? .55f : .84f, false, wide, false, true);     // light: the star shines through it on a wide screen
             Back(foot, .88f, wide, wide, true, false);
             foreach (var layer in new[] { card, end }) Back(layer.Q<VisualElement>(className: "card"), .94f, wide, wide, true, false);
         }
@@ -161,28 +166,25 @@ namespace Aetherdrift
         {
             var b = root.Q<Button>(name);
             b.clicked += action;
+            Ready(b);
+            return b;
+        }
+
+        void Ready(Button b)
+        {
             b.focusable = false; // Space must always mean End Turn, not "press the last button".
             b.RegisterCallback<PointerEnterEvent>(e => ShowTip(b, e.pointerType));
             b.RegisterCallback<PointerLeaveEvent>(_ => tooltip.style.display = DisplayStyle.None);
-            return b;
         }
 
         void Start()
         {
+            if (Game == null) return;       // the wrong scene for this chapter; the right one is loading
             Root.Changed += Refresh;
-            Root.Started += OnStarted;
             Root.Logged += OnLogged;
             Root.Spoke += OnSpoke;
             Root.Picked += OnPicked;
-            // Every contact stays reachable even when it is outside the frame.
-            foreach (var n in Game.Nodes)
-            {
-                string id = n.Id;
-                var b = new Button(() => Root.Select(Selected == id ? null : id)) { text = string.IsNullOrEmpty(n.ShortName) ? n.DisplayName : n.ShortName, focusable = false, name = "contact-" + id };
-                b.AddToClassList("contact");
-                contacts.Add(b);
-            }
-            foreach (var m in Game.Refits) refitList.Add(ModuleButton(m));
+            Root.Cued += OnCued;
             Refresh();
         }
 
@@ -190,95 +192,33 @@ namespace Aetherdrift
         {
             foreach (var t in backings) Destroy(t);
             if (Root == null) return;
-            Root.Changed -= Refresh; Root.Started -= OnStarted; Root.Logged -= OnLogged; Root.Spoke -= OnSpoke; Root.Picked -= OnPicked;
+            Root.Changed -= Refresh; Root.Logged -= OnLogged; Root.Spoke -= OnSpoke; Root.Picked -= OnPicked; Root.Cued -= OnCued;
         }
-
-        Button ModuleButton(ShipModuleDef m)
-        {
-            string id = m.Id;
-            var b = new Button(() => Try(Game.WhyNotRefit(id), () => Game.Refit(id), "refit")) { focusable = false, name = "refit-" + id };
-            b.AddToClassList("module");
-            var head = new VisualElement { pickingMode = PickingMode.Ignore }; head.AddToClassList("module-head");
-            Label Add(VisualElement to, string text, string style) { var l = new Label(text) { pickingMode = PickingMode.Ignore }; l.AddToClassList(style); to.Add(l); return l; }
-            Add(head, m.DisplayName, "module-name"); Add(head, "", "module-cost").name = "cost";
-            b.Add(head);
-            Add(b, m.Benefit + " " + m.Drawback, "module-text");
-            return b;
-        }
-
-        void OnStarted()
-        {
-            harvestOpen = refitOpen = false; lines.Clear(); subtitles.Clear(); reading.Clear(); whyNot = ""; snapNumbers = true;
-            subtitleUntil = readAt = 0; speaking = null; cardFor = cardOpen = ""; endOpen = Outcome.Playing;
-            subtitle.style.display = DisplayStyle.None;
-            AudioDirector.StopVoice();
-        }
-
-        void OnPicked(string id) { harvestOpen = refitOpen = false; whyNot = ""; AudioDirector.Sfx("ui_select"); }
 
         void OnLogged(string line)
         {
+            if (Game.Shadow != null && line.StartsWith("The shadow moves") || Game.Walk != null && line.StartsWith("It has gone quiet at")) return;     // the lines above say so all the time
             if (lines.Count == 0 || lines.Last() != line) lines.Enqueue(line);
             logUntil = Clock + 7f;
-            while (lines.Count > 2) lines.Dequeue();
-        }
-
-        /// <summary>Every player action ends here, so each one makes exactly one sound.</summary>
-        void Try(string why, System.Func<bool> act, string sfx)
-        {
-            whyNot = "";
-            if (why == null && act()) { AudioDirector.Sfx(sfx); return; }
-            Refuse(why);
-        }
-
-        /// <summary>A finger cannot hover, so a refused press says why, in words, where the player is looking.</summary>
-        void Refuse(string why)
-        {
-            AudioDirector.Sfx("ui_blocked");
-            whyNot = why ?? ""; whyUntil = Clock + 3f;
-            Refresh();
+            while (lines.Count > (Screen.width < Screen.height ? 1 : 2)) lines.Dequeue();
         }
 
         string whyNot = "";
         float whyUntil, logUntil;
 
-        void DoScan() => Try(Game.WhyNotScan(Selected), () => Game.Scan(Selected), "scan_ping");
-        void DoTrade() => Try(Game.WhyNotTrade(Selected), () => Game.Trade(Selected), "trade");
-        void DoDrift() => Try(Game.WhyNotDrift(Selected), () => Game.Drift(Selected), "drift");
-        void DoPost() => Try(Game.WhyNotDeployPost(Selected), () => Game.DeployPost(Selected), "post_deploy");
-        void DoEndTurn() { harvestOpen = refitOpen = false; Try(Game.WhyNotEndTurn(), () => Game.EndTurn(), "turn_end"); }
-        void DoHarvest(HarvestMode mode) { harvestOpen = false; Try(Game.WhyNotHarvest(Selected), () => Game.Harvest(Selected, mode), mode == HarvestMode.Hot ? "harvest_hot" : "harvest_quiet"); }
-
-        void ToggleHarvest()
-        {
-            string why = Game.WhyNotHarvest(Selected);
-            if (why != null) { Refuse(why); return; }
-            whyNot = ""; AudioDirector.Sfx("ui_tap");
-            harvestOpen = !harvestOpen; Refresh();
-        }
-
-        void ToggleRefit() { if (Selected != "") Root.Select(null); refitOpen = !refitOpen; whyNot = ""; AudioDirector.Sfx("ui_tap"); Refresh(); }
         void ToggleMute() { AudioDirector.Muted = !AudioDirector.Muted; AudioDirector.Sfx("ui_tap"); Refresh(); }
-
-        void DoChoose(int index)
-        {
-            var e = Game.PendingEvent;
-            if (e == null || index >= e.Choices.Count) return;
-            // The second half of an impatient double tap must not decide anything.
-            if (cardSeen < .4f) return;
-            var choice = e.Choices[index];
-            bool can = Game.WhyNotChoose(index) == null;
-            // The card's voice stops when it is answered, before anyone replies.
-            if (can) { reading.Clear(); speaking = null; AudioDirector.StopVoice(); }
-            Try(Game.WhyNotChoose(index), () => Game.Choose(index), string.IsNullOrEmpty(choice.Sfx) ? "ui_tap" : choice.Sfx);
-        }
 
         void Update()
         {
+            Journey.Tick(Time.unscaledDeltaTime);
+            DrawCurtain();
             if (Game == null) return;
             if (held != GameRoot.Hold) { held = GameRoot.Hold; safe.style.display = held ? DisplayStyle.None : DisplayStyle.Flex; }
             if (held) return;
             ApplySafeArea();
+            var k = Keyboard.current;
+            if (k != null && k.mKey.wasPressedThisFrame) ToggleMute();
+            if (UpdateScreens(k)) return;
             foreach (var c in counters) c.Tick();
             if (CardVisible) cardSeen += Mathf.Min(Time.unscaledDeltaTime, 1f / 30f);
             if (whyNot != "" && Clock > whyUntil) { whyNot = ""; Refresh(); }
@@ -287,220 +227,65 @@ namespace Aetherdrift
             // One voice at a time: the written order waits while somebody is talking.
             orders.EnableInClassList("hushed", SubtitleVisible);
             // A card may use the room under the readings, and no more, so it can never cover them.
-            float clear = top.layout.height - 30f;
+            float clear = top.layout.height - top.resolvedStyle.paddingBottom + 4f;
             if (clear > 0f && !Mathf.Approximately(clear, cardClear)) { cardClear = clear; card.style.paddingTop = end.style.paddingTop = clear; }
-            var k = Keyboard.current;
-            if (k == null) return;
-            if (k.mKey.wasPressedThisFrame) ToggleMute();
-            if (Game.State.Outcome != Outcome.Playing) return;
-            int digit = k.digit1Key.wasPressedThisFrame ? 0 : k.digit2Key.wasPressedThisFrame ? 1 : k.digit3Key.wasPressedThisFrame ? 2 : k.digit4Key.wasPressedThisFrame ? 3 : -1;
+            if (k == null || !Live || Journey.Leaving) return;
+            int digit = -1;
+            for (int i = 0; i < 9; i++) if (k[Key.Digit1 + i].wasPressedThisFrame) digit = i;
             if (Game.PendingEvent != null)
             {
                 if (!CardVisible) { if (digit >= 0 || k.spaceKey.wasPressedThisFrame) cardDue = 0; }
-                else if (digit >= 0) DoChoose(digit);
+                else if (digit >= 0) choiceCells.Press(digit);
                 return;
             }
-            if (harvestOpen)
+            if (k.escapeKey.wasPressedThisFrame && open != List.None) { CloseList(); return; }
+            // Numbers count along whatever is open: the list, or else the buttons in the order they stand.
+            if (digit >= 0)
             {
-                if (digit == 0) { DoHarvest(HarvestMode.Quiet); return; }
-                if (digit == 1) { DoHarvest(HarvestMode.Hot); return; }
+                if (open != List.None && open != List.Harvest) pickCells.Press(digit);
+                else if (!specialCells.Press(digit)) actionCells.Press(digit - specialCells.Count);
             }
-            if (k.escapeKey.wasPressedThisFrame && (harvestOpen || refitOpen)) { harvestOpen = refitOpen = false; Refresh(); return; }
-            if (digit == 0) DoScan();
-            else if (digit == 1) ToggleHarvest();
-            else if (digit == 2) DoTrade();
-            else if (digit == 3 || k.spaceKey.wasPressedThisFrame) DoEndTurn();
-            else if (k.dKey.wasPressedThisFrame) DoDrift();
-            else if (k.lKey.wasPressedThisFrame) DoPost();
-            else if (k.rKey.wasPressedThisFrame) ToggleRefit();
+            else if (k.spaceKey.wasPressedThisFrame) EndTurn();
+            else if (k.dKey.wasPressedThisFrame) actionCells.Press("drift");
+            else if (k.lKey.wasPressedThisFrame) actionCells.Press("post");
+            else if (k.rKey.wasPressedThisFrame) Toggle(List.Refit);
             else if (k.tabKey.wasPressedThisFrame) SelectNext();
-        }
-
-        // ---- Speech --------------------------------------------------------
-
-        void OnSpoke(LineDef line) => subtitles.Enqueue(line);
-
-        /// <summary>Long enough for the recording, or to read it if there is none.</summary>
-        float Say(LineDef line)
-        {
-            float recorded = AudioDirector.Voice(line.VoiceId), reading = 1.4f + line.Text.Length * 0.052f;
-            voiceEnds = Clock + (recorded > 0f ? recorded : reading);
-            // Nobody speaks straight after the Marguerite stops.
-            float beat = line.VoiceId == Script.MargueriteSilent.VoiceId ? 1.6f : 0.35f;
-            return CardVisible && recorded > 0f ? recorded + beat : Mathf.Max(recorded, reading) + beat;
-        }
-
-        void Speak()
-        {
-            float now = Clock;
-            CarryStatic(now);
-            bool waiting = Game.PendingEvent != null && Game.State.Outcome == Outcome.Playing;
-            if (CardVisible || endOpen != Outcome.Playing)
-            {
-                if (reading.Count > 0 && now >= readAt) { speaking = reading.Dequeue(); readAt = now + Say(speaking); }
-                return;
-            }
-            if (now >= subtitleUntil)
-            {
-                bool next = subtitles.Count > 0;
-                if (next)
-                {
-                    var line = subtitles.Dequeue();
-                    speaking = line; subtitleText.text = line.Text;
-                    subtitleUntil = now + Say(line);
-                }
-                Reveal(subtitle, next);
-            }
-            // Say so when a card is waiting for the line, since a press skips to it.
-            if (SubtitleVisible) subtitleSpeaker.text = waiting ? speaking.Speaker + "  <color=#A6B6AC>Tap to go on</color>" : speaking.Speaker;
-            bool skip = waiting && (Pointer.current?.press.wasPressedThisFrame ?? false);
-            if (waiting && (skip || now >= cardDue || !SubtitleVisible)) OpenCard();
-        }
-
-        bool staticOn;
-
-        /// <summary>Radio static under every word the Marguerite sends. When she stops in the middle of one, it stops with her.</summary>
-        void CarryStatic(float now)
-        {
-            bool on = speaking != null && speaking.Speaker == Script.MargueriteCall.Speaker && now < voiceEnds;
-            if (on == staticOn) return;
-            staticOn = on;
-            AudioDirector.Loop("radio_static", on ? 0.4f : 0f);
-            // Loop fades. Her last transmission must not: stop the source outright.
-            if (!on && speaking?.VoiceId == Script.MargueriteSilent.VoiceId)
-                foreach (var source in FindObjectsByType<AudioSource>())
-                    if (source.clip != null && source.clip.name == "radio_static") source.Stop();
-        }
-
-        void ReadOut(VisualElement into, IEnumerable<LineDef> spoken)
-        {
-            subtitles.Clear(); subtitleUntil = 0; speaking = null; subtitle.style.display = DisplayStyle.None;
-            AudioDirector.StopVoice();
-            into.Clear(); reading.Clear(); readAt = Clock + 0.25f;
-            foreach (var line in spoken)
-            {
-                string role = Script.Role(line.Speaker);
-                var who = new Label($"<color=#FFC470>{line.Speaker}</color>  {role}"); who.AddToClassList("speaker"); into.Add(who);
-                var words = new Label(line.Text); words.AddToClassList("speech"); into.Add(words);
-                reading.Enqueue(line);
-            }
-        }
-
-        void OpenCard()
-        {
-            var e = Game.PendingEvent;
-            cardOpen = e.Id; cardSeen = 0f;
-            AudioDirector.Sfx("card_open");
-            cardTitle.text = e.Title;
-            ReadOut(cardLines, e.Lines);
-            cardNote.text = e.Note; cardNote.style.display = string.IsNullOrEmpty(e.Note) ? DisplayStyle.None : DisplayStyle.Flex;
-            Refresh();
         }
 
         void SelectNext()
         {
-            int at = -1;
-            for (int i = 0; i < Game.Nodes.Count; i++) if (Game.Nodes[i].Id == Selected) at = i;
-            do at = (at + 1) % Game.Nodes.Count; while (!Game.IsPresent(Game.Nodes[at].Id));
-            Root.Select(Game.Nodes[at].Id);
+            var ids = contactCells.Keys.ToList();
+            if (ids.Count > 0) Root.Select(ids[(ids.IndexOf(Selected) + 1) % ids.Count]);
         }
 
         void Refresh()
         {
             if (Game == null) return;
-            var s = Game.State; var b = Game.Balance;
-            turn.text = s.Turn.ToString(); root.Q<Label>("turn-key").text = $"Turn / {b.TurnsToSurvive}";
+            var s = Game.State; var b = Game.Balance; bool play = Journey.Stage == Stage.Play;
+            tooltip.style.display = DisplayStyle.None; // its button may have gone
+            Show(top, play && s.Outcome != Outcome.Ending); Show(foot, play); Show(mute, true);
+            RefreshTitle();
+            if (!play) return;
+            turn.text = s.Turn.ToString(); turnKey.text = $"Turn / {b.TurnsToSurvive}";
             counters[0].Set(Mathf.RoundToInt(s.Signature), snapNumbers); counters[1].Set(Mathf.RoundToInt(Game.Camouflage * 100f), snapNumbers);
             counters[2].Set(s.Isotopes, snapNumbers); counters[3].Set(s.Alloy, snapNumbers); snapNumbers = false;
-            signature.EnableInClassList("loud", s.Signature >= 65f);
+            // The Apex wants her loud; everywhere else it is a warning.
+            signature.EnableInClassList("loud", s.Signature >= 65f && !(Game.Finale is ApexChapter));
             orders.text = $"<color=#FFC470>Roe</color>  {Game.Orders}";
-            Show(orders, Game.Orders != "" && Game.PendingEvent == null && !(refitOpen && Selected == ""));
+            Show(orders, Game.Orders != "" && Game.PendingEvent == null && open == List.None);
             mute.MarkDirtyRepaint();
-            int eta = Game.SweepEta, ping = Mathf.RoundToInt(Game.PingForecast);
-            Reveal(sweep, eta >= 0 && s.Outcome == Outcome.Playing);
-            sweep.text = eta == 0 ? "Sweep. Noise carries further this turn."
-                : (eta == 1 ? "Sweep next turn. " : "Sweep in two turns. ") + (ping > 0 ? $"At least +{ping} signature." : "Your decoy will draw it.");
+            sweep.text = SweepText(); Reveal(sweep, sweep.text != "");
             sweep.EnableInClassList("active", s.Sweep == SweepPhase.Active);
+            status.text = StatusText(); Show(status, Live && status.text != "" && open == List.None);
             log.text = string.Join("\n", lines);
-
-            foreach (var c in contacts.Children())
-            {
-                string id = c.name.Substring("contact-".Length);
-                c.EnableInClassList("selected", id == Selected);
-                c.style.display = Game.IsPresent(id) ? DisplayStyle.Flex : DisplayStyle.None;
-            }
-            var node = Game.Node(Selected);
-            if (node == null)
-            {
-                nodeName.text = refitOpen ? "Refit the Vesper" : string.IsNullOrEmpty(s.LocationId) ? "Choose a contact." : $"At the {Game.Node(s.LocationId).ShortName}. Choose a contact.";
-                nodeInfo.text = "";
-            }
-            else
-            {
-                nodeName.text = node.DisplayName;
-                var ns = Game.NodeStateOf(node.Id);
-                string left = ns.Scanned && node.Reserves > 0 ? $" {ns.Remaining} alloy left." : "";
-                string cover = node.Type != SectorType.Lifeboat && s.LocationId != node.Id ? $" {Mathf.RoundToInt(node.CamouflageBonus * 100)}% cover." : "";
-                string offer = ns.Scanned && node.Type != SectorType.Lifeboat && s.LocationId == node.Id && !Game.Nodes.Any(n => Game.HasPost(n.Id)) ? " A listening post here would hear sweeps a turn sooner." : "";
-                string listening = Game.HasPost(node.Id) ? " Your post is listening." : "";
-                string about = node.Type == SectorType.Lifeboat && !Game.HasFlag(Flags.Answered) && Game.PendingEvent == null ? "Still calling, in the clear. Louder than before." : node.Description;
-                string yields = node.Id == s.LocationId && ns.Scanned && (node.Type == SectorType.Derelict || node.Type == SectorType.NebulaPocket) ? $" Anchored here: +{b.AnchoredYieldBonus} a harvest." : "";
-                nodeInfo.text = $"{about}{left}{cover}{yields}{listening}{offer}";
-            }
-            if (whyNot != "") nodeInfo.text = whyNot;
-            nodeInfo.EnableInClassList("why", whyNot != "");
-            nodeName.EnableInClassList("prompt", node == null && !refitOpen);
-            hint.text = s.ActionsLeft == 0 ? "No actions left" : s.ActionsLeft == 1 ? "1 action left" : $"{s.ActionsLeft} actions left";
-
-            // Only what could be done here and now gets a button. The rest would be dead weight on a small screen.
-            bool acts = node != null && s.ActionsLeft > 0, place = acts && node.Type != SectorType.Lifeboat, known = place && Game.NodeStateOf(node.Id).Scanned;
-            bool gathers = known && node.IsotopeYield + node.AlloyYield > 0 && (node.Reserves <= 0 || Game.NodeStateOf(node.Id).Remaining > 0);
-            Show(scan, place && !known); Show(harvest, gathers);
-            Show(trade, place && node.Id == Game.Enclave.NodeId && Game.HasFlag(Flags.GuildContact) && s.Trust >= Game.Enclave.BetrayalRiskThreshold);
-            Show(drift, place && s.LocationId != node.Id); Show(post, place && !Game.HasPost(node.Id));
-            drift.text = Costs("Drift", Isotopes(Game.DriftCost)); post.text = Costs("Listen", $"{b.PostAlloyCost} alloy");
-            State(drift, Game.WhyNotDrift(Selected), $"{Game.DriftCost} isotopes, {Noise(b.DriftNoise)}.");
-            State(post, Game.WhyNotDeployPost(Selected), "Warns of a sweep one turn sooner. Dulls the ping while you anchor beside it. A little louder every turn.");
-            Show(refit, node == null && (refitOpen || Game.Refits.Any(m => Game.WhyNotRefit(m.Id) == null))); Reveal(refitList, node == null && refitOpen);
-            // The open list needs the room on a phone.
-            // With the list open a refusal takes the place of the action count, so nothing moves under the finger.
-            bool listed = refitOpen && node == null;
-            if (listed && whyNot != "") hint.text = whyNot;
-            Reveal(nodeInfo, node != null || whyNot != "" && !listed); Show(contacts, !refitOpen || node != null);
-            refit.text = refitOpen ? "Close" : Costs("Refit", "alloy only");
-            State(refit, null, "Fit a module. Costs alloy, not an action.");
-            foreach (var m in Game.Refits)
-            {
-                var row = refitList.Q<Button>("refit-" + m.Id); string why = Game.WhyNotRefit(m.Id); bool fitted = Game.IsInstalled(m.Id);
-                row.Q<Label>("cost").text = fitted ? "Fitted" : $"{m.AlloyCost} alloy";
-                row.EnableInClassList("fitted", fitted); row.EnableInClassList("blocked", why != null && !fitted);
-            }
-            scan.text = Costs("Scan", Isotopes(b.ScanIsotopeCost)); harvest.text = Costs("Harvest", "quiet or hot"); trade.text = Costs("Trade", $"{Game.TradeCost} alloy");
-            State(mute, null, "Subtitles are always shown.");
-            State(scan, Game.WhyNotScan(Selected), $"Send a stealth drone. {b.ScanIsotopeCost} isotope, {Noise(b.ScanNoise)}.");
-            string noHarvest = Game.WhyNotHarvest(Selected);
-            if (noHarvest != null) harvestOpen = false;
-            State(harvest, noHarvest, "Run the refineries quiet or hot.");
-            State(trade, Game.WhyNotTrade(Selected), $"{Game.TradeCost} alloy for {Game.Enclave.TradeIsotopes} isotopes, {Noise(b.TradeNoise)}.");
-            State(endTurn, Game.WhyNotEndTurn(), $"Burns {Game.Upkeep} {(Game.Upkeep == 1 ? "isotope" : "isotopes")}. Each action you do not use cools the hull by {Mathf.RoundToInt(b.RestDecay)}.");
-            int change = Mathf.RoundToInt(Game.EndTurnForecast);
-            endTurn.text = Costs("End Turn", "signature " + (change < 0 ? $"−{-change}" : $"+{change}"));
-            Reveal(harvestRow, harvestOpen); Reveal(actionRow, !harvestOpen);
-            if (harvestOpen)
-            {
-                quiet.text = Costs($"Quiet, +{Game.HarvestAmount(Selected, HarvestMode.Quiet)}", Noise(b.QuietNoise));
-                hot.text = Costs($"Hot, +{Game.HarvestAmount(Selected, HarvestMode.Hot)}", Noise(b.HotNoise));
-            }
+            State(mute, null, "Sound on or off. Subtitles are always shown.");
+            RefreshOrders();
             RefreshCard();
-            Reveal(log, lines.Count > 0 && s.Outcome == Outcome.Playing && Game.PendingEvent == null && (!refitOpen || node != null));
+            Reveal(log, lines.Count > 0 && Live && Game.PendingEvent == null && open == List.None);
             RefreshEnd();
         }
 
         static void Show(VisualElement e, bool on) => e.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
-
-        static string Isotopes(int n) => n == 1 ? "1 isotope" : n + " isotopes";
-        static string Costs(string name, string cost) => $"{name}\n<size=12>{cost}</size>";
-        string Noise(float raw) => $"signature +{Mathf.RoundToInt(Game.Forecast(raw))}";
 
         void State(Button b, string blocked, string tip)
         {
@@ -509,61 +294,87 @@ namespace Aetherdrift
             tips[b] = blocked ?? tip;
         }
 
-        void RefreshCard()
+        /// <summary>A row of buttons that keeps the same button for the same thing, so a change on screen never takes one from under a finger.</summary>
+        sealed class Cells
         {
-            var e = Game.State.Outcome == Outcome.Playing ? Game.PendingEvent : null;
-            string due = e?.Id ?? "";
-            if (due != cardFor) { cardFor = due; cardOpen = ""; cardDue = Clock + LongestWait; }
-            Reveal(card, CardVisible);
-            // While a card is on its way the sheet is gone too: nothing on it could be used.
-            Reveal(sheet, e == null && Game.State.Outcome == Outcome.Playing);
-            choices.Clear();
-            if (!CardVisible) return;
-            for (int i = 0; i < e.Choices.Count; i++)
-            {
-                int index = i; string blocked = Game.WhyNotChoose(i);
-                var b = new Button(() => DoChoose(index)) { focusable = false, name = "choice-" + i };
-                b.AddToClassList("choice");
-                var label = new Label(e.Choices[i].Label); label.AddToClassList("choice-label");
-                b.Add(label);
-                string about = blocked ?? Game.Describe(e.Choices[i]);
-                if (about != "") { var detail = new Label(about); detail.AddToClassList("choice-detail"); b.Add(detail); }
-                b.EnableInClassList("blocked", blocked != null);
-                choices.Add(b);
-            }
-        }
+            public struct Cell { public string Key, Name, Detail, Cost, Blocked, Tip; public bool Deadly; public System.Action Act; }
 
-        void RefreshEnd()
-        {
-            var o = Game.State.Outcome;
-            Reveal(end, o != Outcome.Playing);
-            if (o == endOpen) return;
-            endOpen = o;
-            if (o == Outcome.Playing) return;
-            var g = Game.State;
-            endTitle.text = o == Outcome.Extinguished ? "Extinguished" : o == Outcome.ReachedChapterTwo ? "The Amber Drift" : "Still Dark";
-            ReadOut(endLines, Game.EndingLine != null ? new[] { Game.EndingLine } : new LineDef[0]);
-            endBody.text = Game.EndingSummary; Show(endBody, Game.EndingSummary != "");
-            endNote.text = o == Outcome.Extinguished ? $"Your signature reached 100 on turn {g.Turn}, with a probe in the Shallows."
-                : o == Outcome.ReachedChapterTwo ? $"You left on turn {g.Turn} with {g.Isotopes} isotopes and {g.Alloy} alloy. Chapter 2 begins here."
-                : "The Vesper is still in the Shallows, and still dark.";
+            readonly HudController hud; readonly VisualElement into; readonly string style; readonly bool detailed; readonly VisualElement before;
+            readonly Dictionary<string, Button> made = new Dictionary<string, Button>(); List<Cell> cells = new List<Cell>();
+
+            public Cells(HudController hud, VisualElement into, string style, bool detailed, VisualElement before = null)
+            { this.hud = hud; this.into = into; this.style = style; this.detailed = detailed; this.before = before; }
+
+            public int Count => cells.Count;
+            public IEnumerable<string> Keys => cells.Select(c => c.Key);
+            public Button this[string key] => made.TryGetValue(key, out var b) ? b : null;
+            public bool Press(int i) { if (i < 0 || i >= cells.Count) return false; cells[i].Act(); return true; }
+            public bool Press(string key) => Press(cells.FindIndex(c => c.Key == key));
+
+            Button Make(string key)
+            {
+                var b = new Button { name = key == "" ? null : NameOf(key) }; b.AddToClassList(style); hud.Ready(b);
+                b.clicked += () => Press(key);
+                if (!detailed) return b;
+                Label Add(VisualElement to, string name, string look) { var l = new Label { name = name, pickingMode = PickingMode.Ignore }; l.AddToClassList(look); to.Add(l); return l; }
+                if (style == "module")
+                {
+                    var head = new VisualElement { pickingMode = PickingMode.Ignore }; head.AddToClassList("module-head"); b.Add(head);
+                    Add(head, "label", "module-name"); Add(head, "cost", "module-cost"); Add(b, "detail", "module-text");
+                }
+                else { Add(b, "label", style + "-label"); Add(b, "detail", style + "-detail"); }
+                return b;
+            }
+            string NameOf(string key) => style == "contact" ? "contact-" + key : style == "choice" ? "choice-" + key : key;
+
+            public void Set(List<Cell> next)
+            {
+                foreach (var gone in made.Keys.Where(k => next.All(c => c.Key != k)).ToList()) { hud.tips.Remove(made[gone]); made[gone].RemoveFromHierarchy(); made.Remove(gone); }
+                cells = next;
+                for (int i = 0; i < next.Count; i++)
+                {
+                    var c = next[i];
+                    if (!made.TryGetValue(c.Key, out var b)) { made[c.Key] = b = Make(c.Key); if (before != null) into.Insert(into.IndexOf(before), b); else into.Add(b); }
+                    if (i > 0 && b.parent.IndexOf(b) < b.parent.IndexOf(made[next[i - 1].Key])) b.PlaceInFront(made[next[i - 1].Key]);
+                    string about = c.Deadly && c.Blocked == null ? "This loses the ship. " + c.Detail : c.Detail ?? "";
+                    if (detailed)
+                    {
+                        b.Q<Label>("label").text = c.Name; var d = b.Q<Label>("detail"); d.text = c.Blocked ?? about; Show(d, d.text != "");
+                        if (b.Q<Label>("cost") is { } cost) cost.text = c.Cost;
+                    }
+                    else b.text = c.Name + (c.Deadly && c.Blocked == null ? "\n<size=12>Loses the ship</size>" : string.IsNullOrEmpty(c.Detail) ? "" : $"\n<size=12>{c.Detail}</size>");
+                    b.EnableInClassList("deadly", c.Deadly && c.Blocked == null);
+                    hud.State(b, c.Blocked, c.Tip ?? c.Detail ?? "");
+                }
+            }
         }
 
         void ShowTip(Button b, string pointerType)
         {
             if (pointerType != UnityEngine.UIElements.PointerType.mouse || !tips.TryGetValue(b, out var text)) return;
             tooltipText.text = text;
-            tooltip.style.display = DisplayStyle.Flex;
+            tooltip.style.display = string.IsNullOrEmpty(text) || b.text.StartsWith(text) || text == "The " + b.text.Split('\n')[0] ? DisplayStyle.None : DisplayStyle.Flex;
             var at = safe.WorldToLocal(b.worldBound);
             tooltip.style.left = Mathf.Clamp(at.center.x - 130, 8, Mathf.Max(8, safe.layout.width - 268));
-            tooltip.style.bottom = safe.layout.height - at.yMin + 8;
+            // Over the whole panel, never across its words.
+            float over = sheet.Contains(b) ? safe.WorldToLocal(sheet.worldBound).yMin : at.yMin;
+            if (SubtitleVisible) over = Mathf.Min(over, safe.WorldToLocal(subtitle.worldBound).yMin);     // nor across somebody speaking
+            if (over < 60f) { tooltip.style.bottom = StyleKeyword.Auto; tooltip.style.top = at.yMax + 6; }
+            else { tooltip.style.top = StyleKeyword.Auto; tooltip.style.bottom = safe.layout.height - over + 8; }
         }
+
+        /// <summary>The height everything was drawn to fit, clear of notch and home bar.</summary>
+        const float ShortestPanel = 740f;
 
         void ApplySafeArea()
         {
             var area = SafeAreaOverride ?? Screen.safeArea; var screen = new Vector2Int(Screen.width, Screen.height);
             if (area == lastSafe && screen == lastScreen || root.panel == null) return;
             lastSafe = area; lastScreen = screen;
+            // A short phone gets the same panel a little smaller, so that no order is ever off the screen.
+            float tall = area.height / screen.y * root.panel.visualTree.layout.height * doc.panelSettings.scale;
+            float fit = tall > 0f ? Mathf.Clamp(tall / (screen.y > screen.x ? ShortestPanel : 560f), .8f, 1f) : 1f;
+            if (Mathf.Abs(fit - doc.panelSettings.scale) > .004f) { doc.panelSettings.scale = fit; lastScreen = default; return; }     // laid out again next frame
             var tl = RuntimePanelUtils.ScreenToPanel(root.panel, new Vector2(area.xMin, screen.y - area.yMax));
             var br = RuntimePanelUtils.ScreenToPanel(root.panel, new Vector2(screen.x - area.xMax, area.yMin));
             bool wide = screen.x > screen.y;
@@ -574,6 +385,7 @@ namespace Aetherdrift
             top.style.paddingTop = 12 + tl.y;
             mute.style.top = 4 + tl.y; mute.style.right = 4 + br.x; // clear of the notch
             foot.style.paddingBottom = Mathf.Max(14f, br.y + 2f); // the subtitle needs this too, when it stands alone
+            titles.style.paddingBottom = br.y; titles.style.paddingTop = tl.y;
             foreach (var layer in new[] { card, end })
             {
                 layer.style.paddingLeft = tl.x; layer.style.paddingRight = br.x;
@@ -588,9 +400,11 @@ namespace Aetherdrift
             {
                 float all = safe == null ? 0f : safe.layout.height;
                 if (!(all > 0f)) return .45f;
-                var over = endOpen != Outcome.Playing ? end : CardVisible ? card : null;
+                var over = endOpen != Outcome.None ? end : CardVisible ? card : null;
                 float below = over != null ? over.Q<VisualElement>(className: "card").layout.height : foot.layout.height;
-                return Mathf.Clamp((top.layout.height + all - below) * .5f / all, .2f, .5f);
+                float above = top.resolvedStyle.display == DisplayStyle.None ? 0f : top.layout.height - top.resolvedStyle.paddingBottom * .6f;
+                float centre = (above + all - below) * .5f / all;
+                return float.IsNaN(centre) ? .45f : Mathf.Clamp(centre, .2f, .5f);
             }
         }
 

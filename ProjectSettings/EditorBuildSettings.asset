@@ -20,5 +20,17 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Aetherdrift/Scenes/Harbour.unity
     guid: 0cc142064b011432094e02b15320b69f
+  - enabled: 1
+    path: Assets/Aetherdrift/Scenes/EndingGhost.unity
+    guid: 1be8d00d7ec5f4fda90ef308c5eb895b
+  - enabled: 1
+    path: Assets/Aetherdrift/Scenes/EndingApex.unity
+    guid: 980908503786c49da9c073cb74878a73
+  - enabled: 1
+    path: Assets/Aetherdrift/Scenes/EndingBroker.unity
+    guid: e4cb7939c905140e6b1283c53606acbd
+  - enabled: 1
+    path: Assets/Aetherdrift/Scenes/EndingJudas.unity
+    guid: ecf4edda0f96f4475a4306f4f9148dcd
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

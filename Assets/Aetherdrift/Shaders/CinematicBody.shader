@@ -30,7 +30,7 @@ Shader "Aetherdrift/Cinematic/Body"
                 {
                     float r = i.uv.x; float fw = max(fwidth(r), 1e-4); float n = SAMPLE_TEXTURE2D_GRAD(_Rock, sampler_Rock, float2(r * 1.3, 0.13), float2(fw * 1.3, 0), 0.0).r * 0.55 + SAMPLE_TEXTURE2D_GRAD(_Rock, sampler_Rock, float2(r * 5.0, 0.7), float2(fw * 5.0, 0), 0.0).a * 0.6;
                     float gaps = lerp(1.0, smoothstep(0.012 - fw, 0.024 + fw, abs(r - 0.66)), saturate(0.036 / fw)) * lerp(1.0, smoothstep(0.004 - fw, 0.010 + fw, abs(r - 0.93)), saturate(0.010 / fw)) * smoothstep(0.0, 0.12, r) * smoothstep(1.0, 0.985 - fw * 1.5, r) * lerp(0.35, 1.0, smoothstep(0.18, 0.24, r));
-                    float3 q = i.w - _CineGiant.xyz; float along = dot(q, L), miss = length(q - L * along); float lit = along > 0.0 ? 1.0 : smoothstep(_CineGiant.w * 0.97, _CineGiant.w * 1.02, miss);
+                    float3 q = i.w - _CineGiant.xyz; float along = dot(q, L), miss = length(q - L * along); float lit = along > 0.0 ? 1.0 : lerp(0.10, 1.0, smoothstep(_CineGiant.w * 0.90, _CineGiant.w * 1.06, miss));     // never quite black: the ring must still read as one ring
                     float a = saturate(n * n * 1.7) * gaps * 0.92; return float4(_Color.rgb * _CineSunColor.rgb * n * lit * 0.75 * a, a);
                 }
                 float3 d = normalize(i.d), N = TransformObjectToWorldDir(d); float3 col; float nl = dot(N, L), nv = saturate(dot(N, V));
@@ -54,24 +54,27 @@ Shader "Aetherdrift/Cinematic/Body"
                 }
                 else if (_Kind < 2.5)
                 {
-                    float rim = pow(1.0 - nv, 2.2); float day = smoothstep(-0.20, 0.80, nl); float n = CineTri(TEXTURE2D_ARGS(_Rock, sampler_Rock), d * float3(0.5, 2.2, 0.5), d).r;
-                    col = _Color.rgb * _CineSunColor.rgb * day * day * (0.20 + 0.09 * n) * lerp(1.0, 0.62, rim) + float3(0.28, 0.30, 0.85) * _CineSunColor.rgb * pow(1.0 - nv, 9.0) * smoothstep(-0.55, 0.3, nl) * 0.6;
-                    col += _Color.rgb * _CineSunColor.rgb * pow(saturate(1.0 - nv), 6.0) * smoothstep(-0.75, 0.0, nl) * 0.35;
+                    // No ground to see: an even haze, a shade darker at the poles, its night coming on slowly.
+                    float n = CineTri(TEXTURE2D_ARGS(_Rock, sampler_Rock), d * float3(0.35, 1.5, 0.35), d).r - 0.5, lat = d.y + n * 0.05; float band = 1.0 + 0.05 * sin(lat * 8.0 + 0.6) + 0.05 * n - 0.24 * smoothstep(0.30, 0.80, lat) - 0.06 * smoothstep(-0.3, -0.8, lat);
+                    float soft = CineTri(TEXTURE2D_ARGS(_Rock, sampler_Rock), d * float3(0.9, 3.2, 0.9) + n * 0.2, d).r - 0.5, day = pow(saturate((nl + 0.17 + n * 0.05 + soft * 0.025) / 1.12), 1.75); day = day * (1.0 + 0.08 * n + 0.035 * soft) / (0.92 + 0.08 * day); float3 tone = lerp(_Color.rgb * float3(1.0, 0.72, 0.46), _Color.rgb, smoothstep(0.0, 0.55, day)); tone = lerp(tone, tone * float3(0.92, 0.86, 0.80), pow(1.0 - nv, 3.0));
+                    col = tone * band * _CineSunColor.rgb * day * 0.27;
+                    float spot = frac(52.9829189 * frac(dot(floor(i.pos.xy), float2(0.06711056, 0.00583715)))) - 0.5; col *= 1.0 + spot * 0.028; col = max(0.0, col + spot * 0.0012);      // the long ramp would show its steps
                 }
                 else
                 {
                     float w = CineTri(TEXTURE2D_ARGS(_Rock, sampler_Rock), d * float3(1.0, 3.0, 1.0), d).r - 0.5; float y = d.y + w * 0.012;
                     float b = SAMPLE_TEXTURE2D(_Rock, sampler_Rock, float2(0.31, y * 0.9)).r * 0.6 + SAMPLE_TEXTURE2D(_Rock, sampler_Rock, float2(0.77, y * 3.1)).r * 0.4;
-                    float3 c = _Kind < 3.5 ? lerp(float3(0.55, 0.40, 0.22), float3(0.95, 0.82, 0.60), b) : lerp(float3(0.025, 0.09, 0.34), float3(0.08, 0.25, 0.62), b) + smoothstep(0.78, 0.95, CineTri(TEXTURE2D_ARGS(_Rock, sampler_Rock), d * float3(0.7, 9.0, 0.7), d).g) * 0.20;
+                    float3 c = _Kind < 3.5 ? lerp(float3(0.66, 0.58, 0.46), float3(0.88, 0.82, 0.70), b) : lerp(float3(0.025, 0.09, 0.34), float3(0.08, 0.25, 0.62), b) + smoothstep(0.78, 0.95, CineTri(TEXTURE2D_ARGS(_Rock, sampler_Rock), d * float3(0.7, 9.0, 0.7), d).g) * 0.20;
                     float day = smoothstep(-0.05, 0.9, nl);
                     if (_Kind < 3.5)
                     {
+                        day = smoothstep(-0.03, 1.0, nl) * 0.44;
                         // The rings' own shadow, a thin dark band on the side away from the Sun.
                         float3 up = normalize(TransformObjectToWorldDir(float3(0, 1, 0))), q = (i.w - _CineGiant.xyz) / _CineGiant.w; float k = -dot(q, up) / dot(L, up); float at = length(q + L * k), inR = saturate((at - 1.24) / 1.03);
                         float band = k > 0.0 && at > 1.24 && at < 2.27 ? smoothstep(0.0, 0.12, inR) * smoothstep(1.0, 0.95, inR) * (0.35 + 0.6 * SAMPLE_TEXTURE2D_LOD(_Rock, sampler_Rock, float2(inR * 1.3, 0.13), 2).r) : 0.0; day *= 1.0 - 0.8 * band;
                     }
                     col = c * _Color.rgb * _CineSunColor.rgb * day * (0.35 + 0.65 * sqrt(nv)) * lerp(0.85, 1.1, w + 0.5);
-                    col += c * _CineSunColor.rgb * pow(1.0 - nv, 4.0) * smoothstep(-0.25, 0.25, nl) * 0.10;
+                    col += c * _CineSunColor.rgb * pow(1.0 - nv, 4.0) * smoothstep(-0.25, 0.25, nl) * 0.10; if (_Kind < 3.5) col += c * _CineSunColor.rgb * 0.0045 * (0.4 + 0.6 * nv);     // the rings light its night a little
                 }
                 return float4(col, 1);
             }

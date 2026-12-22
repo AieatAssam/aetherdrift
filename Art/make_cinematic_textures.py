@@ -202,7 +202,7 @@ def lights():
     tx = lon0[i] + np.cos(a) * q / np.cos(np.radians(lat0[i])); ty = np.clip(lat0[i] + np.sin(a) * q, -58, 70)
     wet = _noise(tx * .8, ty * .8, tx * 0 + 3.) + .5 * _noise(tx * 2.7, ty * 2.7, tx * 0 + 8.); arid = np.exp(-((ty - 24) / 6.5) ** 2) * ((tx > -17) & (tx < 57))
     ok = (sd(tx, ty) > .02) & (r.uniform(size=n) < np.clip(.42 + wet * .9 + .5 * (sd(tx, ty) < .4), 0, 1) * (1 - .96 * arid)); tx, ty = tx[ok], ty[ok]
-    tw = np.clip(r.pareto(1.6, len(tx)) * .10 + .08, 0, .9); m = 60; k = 1 / np.cos(np.radians(ty))
+    tw = np.clip(r.pareto(1.3, len(tx)) * .035 + .02, 0, .9); m = 60; k = 1 / np.cos(np.radians(ty))
     for j in range(m):
         q = np.abs(r.normal(size=len(tx))) * .05 * tw ** .6; a = r.uniform(0, 2 * np.pi, len(tx)); splat(tx + np.cos(a) * q * k, ty + np.sin(a) * q, tw * .55)
     # Roads: every place to its nearest neighbours. They wander, and their light comes and goes.
@@ -247,7 +247,7 @@ def lights():
     a = acc.reshape(H, W).astype(np.float32)
     small = a.reshape(H // 4, 4, W // 4, 4).mean((1, 3))
     glow = blur(small, 2) * .5 + blur(small, 7) * .9 + blur(small, 22) * .8
-    png('CinematicEarthLights', np.sqrt(1 - np.exp(-a * .24)))
+    png('CinematicEarthLights', np.sqrt(a / (a + 56)))
     # Blackout order, one district at a time: R when (0..1 across 64-71 s), G soft city glow on the air.
     h = 1024; lon, lat, p = sphere(h); Lo, La = np.degrees(lon), np.degrees(lat)
     rng = np.random.default_rng(21); seeds = rng.normal(size=(5200, 3)); seeds /= np.linalg.norm(seeds, axis=1, keepdims=True)
@@ -344,17 +344,22 @@ def near_lights():
     n = 60000; i = r.choice(len(C), n, p=C[:, 2] ** .8 / (C[:, 2] ** .8).sum()); q = r.gamma(1.6, 1.7, n); a = r.uniform(0, 2 * np.pi, n); tx = C[i, 0] + np.cos(a) * q / np.cos(np.radians(C[i, 1])); ty = C[i, 1] + np.sin(a) * q
     ok = (tx > LON0) & (tx < LON0 + DLON) & (ty > LAT0) & (ty < LAT0 + DLAT); tx, ty = tx[ok], ty[ok]; d = sd(tx, ty)
     desert = smooth(35.6, 33.8, ty) * (tx < 36) * (1 - np.exp(-np.maximum(0, d) / .25)); wealth = .30 + .9 * N(.45, tx, ty) + .5 * N(1.7, tx, ty, 5.) + .55 * np.exp(-np.maximum(0, d) / .10)
-    ok = (d > .01) & (r.uniform(size=len(tx)) < np.clip(wealth, 0.02, 1) * (1 - .985 * desert)); tx, ty = tx[ok], ty[ok]; tw = np.clip((1 - r.uniform(size=len(tx))) ** (-1 / 1.5) * .045, 0, .9)
+    ok = (d > .01) & (r.uniform(size=len(tx)) < np.clip(wealth, 0.02, 1) * (1 - .985 * desert)); tx, ty = tx[ok], ty[ok]; tw = np.clip((1 - r.uniform(size=len(tx))) ** (-1 / 1.25) * .011, 0, .8)      # most are villages; few are towns
     print('towns', len(tx), flush=True)
     X = np.concatenate([C[:, 0], tx]); Y = np.concatenate([C[:, 1], ty]); Z = np.concatenate([C[:, 2] * 1.0, tw])
     # Blocks of light. A city's edge is decided by noise, not by a radius: districts, parks, dark hills.
-    tot = np.clip((Z ** 1.45 * 26000).astype(int), 26, 260000); idx = np.repeat(np.arange(len(X)), tot); m = len(idx); z = Z[idx]; k = 1 / np.cos(np.radians(Y[idx])); print('blocks', m, flush=True)
+    tot = np.clip((Z ** 1.45 * 26000).astype(int), 5, 300000); idx = np.repeat(np.arange(len(X)), tot); m = len(idx); z = Z[idx]; k = 1 / np.cos(np.radians(Y[idx])); print('blocks', m, flush=True)
     step = 6000000
     for j in range(0, m, step):
         I = idx[j:j + step]; zz = z[j:j + step]; kk = k[j:j + step]; c = len(I); R0 = .030 * zz ** .55
         rad = R0 * (1 / np.maximum(r.uniform(size=c), 2e-3) ** .72 - 1) * .55; a = r.uniform(0, 2 * np.pi, c); lo = X[I] + np.cos(a) * rad * kk; la = Y[I] + np.sin(a) * rad; far = rad / R0
         grow = N(9., lo, la) + .7 * N(27., lo, la, 2.) + .5 * N(80., lo, la, 7.); keep = r.uniform(size=c) < np.clip(1.15 - far * .10 + grow * (.35 + far * .55), 0, 1) * np.exp(-np.maximum(0, far - 7) / 5)
-        splat(lo[keep], la[keep], (r.lognormal(-.6, .95, c) * .16)[keep] * (1 + 2.0 * np.exp(-(far[keep] / .6) ** 2)))
+        splat(lo[keep], la[keep], (r.lognormal(-.6, .95, c) * .16)[keep] * (1 + (2.0 + 5.0 * smooth(1.5, 2.6, zz[keep])) * np.exp(-(far[keep] / .6) ** 2)))
+    # Farms, lanes and ribbon villages: grain too fine to be dots, thick in the plains and along the coasts, gone in the hills.
+    n = 9000000; i = r.choice(len(X), n, p=(Z ** .55) / (Z ** .55).sum()); q = r.exponential(.42, n); a = r.uniform(0, 2 * np.pi, n); lo = X[i] + np.cos(a) * q / np.cos(np.radians(Y[i])); la = Y[i] + np.sin(a) * q
+    where = np.clip(.02 + 1.1 * N(1.3, lo, la, 4.) + .9 * N(5., lo, la, 6.) + .8 * N(19., lo, la, 9.) + .7 * N(60., lo, la, 12.), 0, 1.4); keep = r.uniform(size=n) < where; splat(lo[keep], la[keep], r.lognormal(-1.2, 1.1, int(keep.sum())) * .062)
+    # The shore road: a thin sharp thread of light that draws the coast.
+    n = 5000000; lo = r.uniform(LON0, LON0 + DLON, n); la = r.uniform(LAT0, LAT0 + DLAT, n); d = sd(lo, la); live = np.clip(.15 + 1.6 * N(.7, lo, la, 15.) + .9 * N(4., lo, la, 17.) + .6 * N(24., lo, la, 18.), 0, 1.3) * smooth(30.2, 33., la + 2.6 * (lo > 19)) ; keep = (d > .004) & (d < .045) & (r.uniform(size=n) < live); splat(lo[keep], la[keep], r.lognormal(-.8, 1., int(keep.sum())) * .30)
     # Threads: each place to a few neighbours, bending, with light that thins away from the ends.
     nb = len(C); done = set(); pts = []
     def road(i, j, gain, bend):
@@ -374,9 +379,9 @@ def near_lights():
             if q[j] < 7 and key not in done: done.add(key); road(i, j, .050 * (Z[i] * Z[j]) ** .3, 1.3)
     cell = {}
     for i in range(len(X)): cell.setdefault((int(X[i]), int(Y[i])), []).append(i)
-    order = [i for i in range(nb, len(X)) if Z[i] > .055]
+    order = [i for i in range(nb, len(X)) if Z[i] > .026]
     for i in order:
-        near = [j for a in (-1, 0, 1) for b in (-1, 0, 1) for j in cell.get((int(X[i]) + a, int(Y[i]) + b), ()) if j != i and Z[j] > .055]
+        near = [j for a in (-1, 0, 1) for b in (-1, 0, 1) for j in cell.get((int(X[i]) + a, int(Y[i]) + b), ()) if j != i and Z[j] > .026]
         if not near: continue
         near = np.array(near); q = np.hypot((X[near] - X[i]) * cy[i], Y[near] - Y[i])
         for j in near[np.argsort(q)[:3]]:
@@ -385,10 +390,10 @@ def near_lights():
     P = np.concatenate(pts, 1); print('threads', P.shape, flush=True)
     for j in range(0, P.shape[1], step): splat(*P[:, j:j + step])
     # The Nile valley and delta.
-    nile = np.array([(31.2, 28.0), (30.75, 28.3), (31.1, 29.1), (31.25, 30.05)]); n = 120000; t = r.uniform(0, len(nile) - 1.001, n); q = t.astype(int); f = (t - q)[:, None]; v = nile[q] * (1 - f) + nile[q + 1] * f + r.normal(size=(n, 2)) * .05; splat(v[:, 0], v[:, 1], r.lognormal(-.8, .9, n) * .12)
-    n = 420000; a = r.uniform(0, 1, n) ** .6; b = r.uniform(-1, 1, n); v = np.stack([31.2 + b * a * 1.05, 30.1 + a * 1.35]); g = N(30., *v) + .6 * N(90., *v); keep = r.uniform(size=n) < np.clip(.25 + g * 1.3, 0, 1); splat(v[0][keep], v[1][keep], (r.lognormal(-.8, .9, n) * .14)[keep])
-    a = acc.reshape(H, W).astype(np.float32); a = a + blur(a, 1) * .30 + blur(a, 3) * .10
-    print('light', np.percentile(a, [50, 80, 90, 97, 99, 99.7]), flush=True); png('CinematicNearLights', np.sqrt(1 - np.exp(-a * .95)))
+    nile = np.array([(31.2, 28.0), (30.75, 28.3), (31.1, 29.1), (31.25, 30.05)]); n = 120000; t = r.uniform(0, len(nile) - 1.001, n); q = t.astype(int); f = (t - q)[:, None]; v = nile[q] * (1 - f) + nile[q + 1] * f + r.normal(size=(n, 2)) * .05; splat(v[:, 0], v[:, 1], r.lognormal(-.8, .9, n) * .05)
+    n = 420000; a = r.uniform(0, 1, n) ** .75; b = r.uniform(-1, 1, n); v = np.stack([31.2 + b * a * 1.05, 30.1 + a * 1.35]); g = N(30., *v) + .6 * N(90., *v); keep = r.uniform(size=n) < np.clip(-.02 + g * 1.5 + .8 * N(12., *v), 0, 1); splat(v[0][keep], v[1][keep], (r.lognormal(-1., 1.2, n) * .20)[keep])
+    a = acc.reshape(H, W).astype(np.float32); a = a + blur(a, 1) * .16 + blur(a, 3) * .06
+    print('light', np.percentile(a, [50, 80, 90, 97, 99, 99.7]), flush=True); png('CinematicNearLights', np.sqrt(a / (a + 14)))
 
 # ---- Airless bodies ---------------------------------------------------------
 def moon():

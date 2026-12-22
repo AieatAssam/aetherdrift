@@ -12,6 +12,7 @@ Shader "Aetherdrift/Cinematic/Hull"
         Pass
         {
             Tags { "LightMode" = "UniversalForward" }
+            AlphaToMask On
             HLSLPROGRAM
             #pragma target 4.5
             #pragma vertex vert
@@ -23,9 +24,18 @@ Shader "Aetherdrift/Cinematic/Hull"
             #include "AetherdriftNodes.hlsl"
             TEXTURE2D(_DetailNormal); SAMPLER(sampler_DetailNormal); TEXTURE2D(_DetailMask); SAMPLER(sampler_DetailMask); TEXTURE2D(_Micro); SAMPLER(sampler_Micro);
             float4 _CineWindows;    // x lit before (0..1 of all windows), y brightness, z engine throats, w how far the second source is only a rim
-            struct A { float3 p : POSITION; float3 n : NORMAL; float4 baked : COLOR; float2 uv : TEXCOORD0; float4 extra : TEXCOORD1; float2 win : TEXCOORD2; };
-            struct V { float4 pos : SV_POSITION; float3 w : TEXCOORD0; float3 o : TEXCOORD1; float3 no : TEXCOORD2; float4 baked : TEXCOORD3; float2 win : TEXCOORD4; float2 uv : TEXCOORD5; float4 extra : TEXCOORD6; };
-            V vert(A v) { V o; o.w = TransformObjectToWorld(v.p); o.pos = TransformWorldToHClip(o.w); o.o = v.p; o.no = v.n; o.baked = v.baked; o.win = v.win; o.uv = v.uv; o.extra = v.extra; return o; }
+            struct A { float3 p : POSITION; float3 n : NORMAL; float4 baked : COLOR; float2 uv : TEXCOORD0; float4 extra : TEXCOORD1; float2 win : TEXCOORD2; float4 lens : TEXCOORD3; };
+            struct V { float4 pos : SV_POSITION; float3 w : TEXCOORD0; float3 o : TEXCOORD1; float3 no : TEXCOORD2; float4 baked : TEXCOORD3; float2 win : TEXCOORD4; float2 uv : TEXCOORD5; float4 extra : TEXCOORD6; nointerpolation float4 lens : TEXCOORD7; float thin : TEXCOORD8; };
+            V vert(A v)
+            {
+                V o; o.w = TransformObjectToWorld(v.p); o.pos = TransformWorldToHClip(o.w); o.thin = 1.0;
+                // Rigging: never drawn thinner than a pixel and a bit, only fainter, so it does not crawl. lens holds the nearest point of the wire's middle line.
+                if (_Lamp > 0.5 && v.lens.w < 0.0)
+                {
+                    float3 c = TransformObjectToWorld(v.lens.xyz); float r = max(length(o.w - c), 1e-5), pixel = o.pos.w * 2.0 / max(abs(UNITY_MATRIX_P[1][1]) * _ScreenParams.y, 1.0), want = max(r, 0.75 * pixel);
+                    o.w = c + (o.w - c) * (want / r); o.pos = TransformWorldToHClip(o.w); o.thin = saturate(r / want * 1.15);
+                } o.o = v.p; o.no = v.n; o.baked = v.baked; o.win = v.win; o.uv = v.uv; o.extra = v.extra; o.lens = v.lens; return o;
+            }
 
             float3 Lit(float3 N, float3 V, float3 L, float3 albedo, float3 f0, float rough)
             {
@@ -40,7 +50,7 @@ Shader "Aetherdrift/Cinematic/Hull"
                 {
                     // Nothing but a shape: black, with one thin line of sun along the edges that face it. The true surface only, no plating, so nothing sparkles.
                     float3 g = TransformObjectToWorldNormal(i.no); float turn = length(fwidth(g)), side = saturate(dot(g, _CineSun.xyz)); float line1 = smoothstep(-4.4, -3.2, i.o.z) * pow(1.0 - saturate(abs(dot(g, V))), 3.0) * smoothstep(0.45, 0.9, side) * saturate(1.15 - turn * 1.6);
-                    return float4(_CineSunColor.rgb * line1 * 0.17 * i.baked.r + float3(0.0010, 0.0010, 0.0013), 1);
+                    return float4(_CineSunColor.rgb * line1 * 0.34 * i.baked.r + float3(0.0010, 0.0010, 0.0013), 1);
                 } float metal, smooth, occ;
                 Hull_float(i.o, i.w, TransformObjectToWorldNormal(i.no), V, float4(i.baked.rgb, 0), i.uv, i.extra, UnityBuildTexture2DStructNoScale(_DetailNormal), UnityBuildTexture2DStructNoScale(_DetailMask), UnityBuildTexture2DStructNoScale(_Micro),
                     _HullColor.rgb, _TrimColor.rgb, _PaintColor.rgb, 0, 0, 4.5, _DetailScale, _Gloss, base, N, metal, smooth, unused, occ);
@@ -55,14 +65,16 @@ Shader "Aetherdrift/Cinematic/Hull"
                 float edge = lerp(1.0, smoothstep(0.45, 1.0, 1.0 - saturate(dot(N, V))), _CineWindows.w);
                 col += _CineFillColor.rgb * occ * edge * (albedo * wrap + f0 * wrap * 0.6 + fres * wrap * saturate(dot(_CineFill.xyz, -V) * 0.5 + 0.6) * 0.30 * ao);
                 col += _CineAmbient.rgb * occ * (albedo + f0) * (0.65 + 0.35 * N.y) + _CineAmbient.rgb * fres * 0.06 * ao;
+                // Where the ship is only a shape, her upper works keep a thin edge of earthlight: the spire has to stand against black sky.
+                float shape1 = _CineWindows.w * step(_CineWindows.w, 1.5); if (shape1 > 0.0) col += _CineFillColor.rgb * shape1 * ao * smoothstep(1.2, 2.6, i.o.y) * pow(1.0 - saturate(abs(dot(TransformObjectToWorldNormal(i.no), V))), 2.5) * smoothstep(-0.25, 0.6, dot(TransformObjectToWorldNormal(i.no), _CineFill.xyz)) * 0.26;
                 if (_Lamp > 0.5)
                 {
                     // The Lantern: emitters around the ring brighten in sequence with each call.
-                    float g = step(0.02, glow) * glow; col += _GlowColor.rgb * g * (0.01 + _CineLantern.w * (0.15 + 0.10 * i.win.x)) * (0.25 + 0.75 * pow(saturate(dot(N, V)), 2.0));
-                    float3 toL = _CineLantern.xyz - i.w; float d2 = dot(toL, toL); col += (albedo * 1.4 + f0) * _GlowColor.rgb * _CineLantern.w * saturate(dot(N, normalize(toL)) * 0.7 + 0.3) * occ * 5.0 / (d2 + 6.0);
+                    float g = step(0.02, glow) * glow; float off = length(i.o - i.lens.xyz) / max(i.lens.w, 1e-4); col += _GlowColor.rgb * g * (0.018 + _CineLantern.w * (0.15 + 0.10 * i.win.x)) * (0.09 + 42.0 * exp(-off * off * 30.0) + 1.10 * exp(-off * 4.2)) * (0.35 + 0.65 * saturate(dot(N, V)));
+                    float3 toL = _CineLantern.xyz - i.w; float d2 = dot(toL, toL); col += (albedo * 1.4 + f0) * _GlowColor.rgb * float3(1.22, 0.94, 0.66) * _CineLantern.w * saturate(dot(N, normalize(toL)) * 0.8 + 0.2) * occ * (24.0 / (d2 + 14.0) + 2.4 * smoothstep(0.86, 0.36, length(i.o.xz) / 4.64));      // the inner rings plainly brighten with each pulse      // on warm stone its light is almost white
                 }
                 else { float on = i.win.y > 0.5 ? _CineWindows.z : step(i.win.x, _CineWindows.x); col += _GlowColor.rgb * step(0.02, glow) * glow * on * _CineWindows.y * (0.6 + 0.8 * frac(i.win.x * 47.0)); }
-                return float4(col, 1);
+                return float4(col, i.thin);
             }
             ENDHLSL
         }

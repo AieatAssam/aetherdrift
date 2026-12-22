@@ -3,47 +3,6 @@ using System.Collections.Generic;
 namespace Aetherdrift.Core
 {
     /// <summary>
-    /// The spoken lines of Chapter 1, word for word from Story/voice-lines.csv with the delivery tags removed.
-    /// The tests fail if the two ever differ.
-    /// </summary>
-    public static class Script
-    {
-        const string Roe = "Tamsin Roe", Halloran = "Josip Halloran", Bao = "Bao Lindqvist", Tallow = "Mother Tallow", Perrault = "Ines Perrault";
-
-        public static LineDef Open => new LineDef("ch1_open", Roe, "Commander. Fuel for days, not weeks. There is a wreck ahead, and gas we can hide in. Fill the holds, and do it quietly.");
-        public static LineDef Hum => new LineDef("ch1_hum", Bao, "Commander? The wreck is humming. One note, very low. There is no power in it. I checked twice.");
-        public static LineDef HumBoard => new LineDef("ch1_hum_board", Halloran, "Lamps off, gloves on. If it hums, we do not hum back.");
-        public static LineDef HumCut => new LineDef("ch1_hum_cut", Halloran, "Good. I would sooner cut from outside than knock.");
-        public static LineDef Hot => new LineDef("ch1_hot", Halloran, "She is running hot, Commander. You will feel that in the hull. So will anyone else.");
-        public static LineDef Guild => new LineDef("ch1_guild", Tallow, "You are quiet, Vesper. We like quiet. Tell us where you sleep, and our prices become kind.");
-        public static LineDef GuildShare => new LineDef("ch1_guild_share", Tallow, "Sleep well, Vesper.");
-        public static LineDef GuildSpoof => new LineDef("ch1_guild_spoof", Tallow, "Ah. We will remember your voice.");
-        public static LineDef SweepWarn => new LineDef("ch1_sweep_warn", Bao, "The dust ahead is moving the wrong way. Something is listening.");
-        public static LineDef SweepActive => new LineDef("ch1_sweep_active", Roe, "Nobody move. Nobody speak.");
-        public static LineDef SweepPass => new LineDef("ch1_sweep_pass", Bao, "It is gone. I think it is gone.");
-        public static LineDef Sold => new LineDef("ch1_sold", Roe, "It knew where to look. The Guild sold us.");
-        public static LineDef Wall => new LineDef("ch1_wall", Halloran, "There is a drawing cut into the wall in here. It is the Lantern, Commander. Our Lantern. It is older than our cities.");
-        public static LineDef MargueriteCall => new LineDef("ch1_marg_call", Perrault, "Any ship. Any ship. This is the Marguerite, out of Earth. Forty aboard. We have been calling for six days. Please. Somebody.");
-        public static LineDef MargueriteRoe => new LineDef("ch1_marg_roe", Roe, "They are in the open, and they are getting louder. Commander. We have been here before.");
-        public static LineDef MargueriteAnswer => new LineDef("ch1_marg_answer", Perrault, "Oh. Oh, thank you. We see you. We are coming in.");
-        /// <summary>Stops in the middle of a word. The missing full stop is deliberate.</summary>
-        public static LineDef MargueriteSilent => new LineDef("ch1_marg_silent", Perrault, "Any ship. This is the Marguerite. We are still here. We are still");
-        public static LineDef MargueriteList => new LineDef("ch1_marg_list", Roe, "I will add them to the list.");
-        public static LineDef MargueriteGuild => new LineDef("ch1_marg_guild", Tallow, "We will carry your words. We do not promise that anyone hears them.");
-        public static LineDef Cross => new LineDef("ch1_cross", Roe, "The holds are full. Beyond the Shallows there is amber light. They will hear us leave. Let them find nothing.");
-        public static LineDef Lost => new LineDef("ch1_lost", Roe, "We were loud. Only for a moment.");
-        public static LineDef Dark => new LineDef("ch1_dark", Roe, "Ten turns, and nothing found us. It is not peace. But it will do.");
-
-        public static string Role(string speaker) => speaker switch
-        {
-            Roe => "First officer", Halloran => "Chief engineer", Bao => "Listener", Tallow => "The Whispering Guild", Perrault => "Pilot of the Marguerite", _ => ""
-        };
-
-        /// <summary>Said during play or on the ending card, rather than by an event.</summary>
-        public static LineDef[] Ambient => new[] { Open, Hot, SweepWarn, SweepActive, SweepPass, Sold, Lost, Dark };
-    }
-
-    /// <summary>
     /// Authored defaults for "Running Dark". The editor bootstrap bakes these into ScriptableObjects,
     /// which are what the game loads; tests use them directly.
     /// </summary>
@@ -54,6 +13,8 @@ namespace Aetherdrift.Core
         public const string Guild = "whispering_guild";
         public const string Marguerite = "marguerite";
 
+        public const string OtherArk = "other_ark_hull";
+
         public const string HumEvent = "derelict_hum";
         public const string GuildEvent = "guild_encounter";
         public const string SweepEvent = "first_hunter_sweep";
@@ -63,24 +24,32 @@ namespace Aetherdrift.Core
         public const string SilentEvent = "marguerite_silent";
         public const string WarnedEvent = "marguerite_warned";
         public const string CrossingEvent = "amber_crossing";
+        public const string OtherArkEvent = "other_ark";
 
-        public const string BankedReactor = "banked_reactor";
-        public const string SlowCrucible = "slow_crucible";
-        public const string LayeredBaffles = "layered_baffles";
-        public const string DecoyRack = "decoy_rack";
+        public const string BankedReactor = Shipyard.BankedReactor, SlowCrucible = Shipyard.SlowCrucible, LayeredBaffles = Shipyard.LayeredBaffles, DecoyRack = Shipyard.DecoyRack;
 
         static List<LineDef> Says(params LineDef[] lines) => new List<LineDef>(lines);
         static List<string> All(params string[] flags) => new List<string>(flags);
+        static Condition If(params string[] flags) => new Condition { All = All(flags) };
         static List<EventChoiceDef> Continue(string label) => new List<EventChoiceDef> { new EventChoiceDef { Label = label } };
 
         public static ChapterDefinition Create() => new ChapterDefinition
         {
+            Id = "chapter_1", Number = 1, Title = "Running Dark", Look = "shallows", Bed = "shallows",
+            OpenLines = Says(Script.Open), LostLine = Script.Lost, ClockLine = Script.Dark,
+            Voice = new SweepVoice { Warn = Script.SweepWarn, Active = Script.SweepActive, Pass = Script.SweepPass, Sold = Script.Sold },
+            LeaveWhen = If(Flags.MargueriteResolved),
+            OrderLines = new List<TextDef> { new TextDef("Send a drone to the derelict first.", new Condition { None = All(Flags.Scanned(Derelict)) }) },
+            SummaryLines = Summary(),
+            CrossedTitle = "The Amber Drift", CrossedText = "The Vesper left the Shallows with her holds full.",
+            ClockTitle = "Still Dark", ClockText = "Ten turns, and nothing found you. The fuel is low, and she must go on.",
+            LostTitle = "Extinguished", LostText = "Something heard the Vesper. The Shallows are quiet again.",
             Nodes = new List<SectorNodeDef>
             {
                 new SectorNodeDef
                 {
                     Id = Pocket, DisplayName = "Dense Gas Pocket", ShortName = "Gas Pocket", Type = SectorType.NebulaPocket,
-                    Description = "Ionised gas, thick enough to swallow a reactor's heat. The best cover in the Shallows.",
+                    Description = "Thick enough to swallow a reactor's heat. Poor fuel. Halloran would not have come here for it.",
                     Position = new SimVector(-6.5f, -0.4f, 13f), CamouflageBonus = 0.55f, IsotopeYield = 8, StartsScanned = true
                 },
                 new SectorNodeDef
@@ -101,28 +70,22 @@ namespace Aetherdrift.Core
                     Description = "A lifeboat out of Earth. Forty aboard, one working transmitter.",
                     Position = new SimVector(1.4f, 1.3f, 11f), StartsScanned = true,
                     AppearsWithFlag = Flags.MargueriteCalling, LeavesWithFlag = Flags.MargueriteResolved
+                },
+                new SectorNodeDef
+                {
+                    Id = OtherArk, DisplayName = "The Other Ark", ShortName = "Dark Hull", Type = SectorType.SilentArk,
+                    Description = "A black hull, spires and all. Somebody has cut her name away.",
+                    Position = new SimVector(-13f, 2.2f, 22f), CamouflageBonus = 0.25f, AlloyYield = 8, Reserves = 16, AppearsWithFlag = Flags.OtherArk
                 }
             },
-            Modules = new List<ShipModuleDef>
-            {
-                new ShipModuleDef { Id = "cold_drive", DisplayName = "Cold Drive", Slot = ModuleSlot.Drive, NoiseDelta = 5f, StartsInstalled = true },
-                new ShipModuleDef { Id = "matte_baffles", DisplayName = "Matte Baffles", Slot = ModuleSlot.HullStealth, NoiseDelta = -2f, StartsInstalled = true },
-                new ShipModuleDef { Id = BankedReactor, DisplayName = "Banked Reactor", Slot = ModuleSlot.Drive, AlloyCost = 8, NoiseDelta = 5f, UpkeepDelta = -1, DriftCostDelta = 2,
-                    Benefit = "Burns 1 isotope a turn, not 2.", Drawback = "Drifting costs 3 isotopes, not 1." },
-                new ShipModuleDef { Id = SlowCrucible, DisplayName = "Slow Crucible", Slot = ModuleSlot.Refinery, AlloyCost = 8, NoiseDelta = 4f, QuietYieldDelta = 2,
-                    Benefit = "Quiet harvests bring in 2 more.", Drawback = "The hull runs louder every turn." },
-                new ShipModuleDef { Id = LayeredBaffles, DisplayName = "Layered Baffles", Slot = ModuleSlot.HullStealth, AlloyCost = 10, NoiseDelta = -8f, HotYieldDelta = -4,
-                    Benefit = "The hull cools faster every turn.", Drawback = "Hot harvests bring in 4 less." },
-                new ShipModuleDef { Id = DecoyRack, DisplayName = "Decoy Rack", Slot = ModuleSlot.CommsWeapon, AlloyCost = 12, IsDecoy = true,
-                    Benefit = "Draws the next sweep's ping away.", Drawback = "Works once, then the rack is empty." }
-            },
-            Enclave = new EnclaveDef { Id = "whispering_guild", DisplayName = "The Whispering Guild", NodeId = Guild },
+            Modules = Shipyard.All(),
+            Factions = new List<FactionDef> { Peoples.Guild(Guild) },
             // Order is priority: when two could appear at once, the first in the list does.
             Events = new List<ChapterEventDef>
             {
                 new ChapterEventDef
                 {
-                    Id = SweepEvent, Title = "Something Is Listening", RequiresFlags = All(Flags.SweepWarned),
+                    Id = SweepEvent, Title = "Something Is Listening", When = If(Flags.SweepWarned),
                     Lines = Says(Script.SweepWarn),
                     Note = "A probe crosses the Shallows next turn. If your signature reaches 100 while it is here, the run ends.",
                     Choices = new List<EventChoiceDef>
@@ -139,6 +102,7 @@ namespace Aetherdrift.Core
                 {
                     Id = MargueriteEvent, Title = "The Marguerite", MinTurn = 7, FocusNodeId = Marguerite, RaisesFlags = All(Flags.MargueriteCalling),
                     Lines = Says(Script.MargueriteCall, Script.MargueriteRoe),
+                    Note = "Six years ago the boats off Earth were told to hide here, and sleep. Your coming woke this one. Roe knew the name before it was said. That last evening, the order not to answer was yours.",
                     Choices = new List<EventChoiceDef>
                     {
                         new EventChoiceDef { Label = "Answer", Detail = "They come aboard. Signature {noise} now, and the Vesper runs louder every turn.",
@@ -146,25 +110,26 @@ namespace Aetherdrift.Core
                         new EventChoiceDef { Label = "Stay silent", Detail = "Nothing changes aboard the Vesper.",
                             SetFlag = Flags.StayedSilent, ResultText = "The channel stays open. Nobody speaks." },
                         new EventChoiceDef { Label = "Pay the Guild to warn them", Detail = "{alloy} alloy. The Guild carries the words, not you.",
-                            AlloyDelta = -6, DistrustAlloyDelta = -6, SetFlag = Flags.GuildWarned, ResultText = "The Guild takes your alloy and your words.", Lines = Says(Script.MargueriteGuild) }
+                            AlloyDelta = -6, Extras = new List<ChoiceExtra> { new ChoiceExtra { When = new Condition { Faction = Factions.Guild, MaxTrust = -21 }, AlloyDelta = -6 } }, SetFlag = Flags.GuildWarned, ResultText = "The Guild takes your alloy and your words.", Lines = Says(Script.MargueriteGuild) }
                     }
                 },
                 new ChapterEventDef
                 {
-                    Id = DockedEvent, Title = "Forty Aboard", MinTurn = 8, AfterEventId = MargueriteEvent, RequiresFlags = All(Flags.Answered), RaisesFlags = All(Flags.MargueriteResolved),
-                    Note = "The Marguerite is docked. Forty people are aboard, and the Vesper runs louder with them. Her transmitter is off.",
+                    Id = DockedEvent, Title = "Forty Aboard", MinTurn = 8, AfterEventId = MargueriteEvent, When = If(Flags.Answered), RaisesFlags = All(Flags.MargueriteResolved),
+                    Note = "The Marguerite is docked. Forty people are aboard, and the Vesper runs louder with them. Her transmitter is off. Roe reads the passenger list twice, and keeps it.",
                     Choices = Continue("Carry on")
                 },
                 new ChapterEventDef
                 {
-                    Id = SilentEvent, Title = "The Marguerite", MinTurn = 8, AfterEventId = MargueriteEvent, RequiresFlags = All(Flags.StayedSilent), RaisesFlags = All(Flags.MargueriteResolved),
+                    Id = SilentEvent, Title = "The Marguerite", MinTurn = 8, AfterEventId = MargueriteEvent, When = If(Flags.StayedSilent), RaisesFlags = All(Flags.MargueriteResolved),
                     Lines = Says(Script.MargueriteSilent, Script.MargueriteList),
+                    Note = "It takes her longer to write than a name should.",
                     Choices = Continue("Carry on")
                 },
                 new ChapterEventDef
                 {
-                    Id = WarnedEvent, Title = "No Word", MinTurn = 8, AfterEventId = MargueriteEvent, RequiresFlags = All(Flags.GuildWarned), RaisesFlags = All(Flags.MargueriteResolved),
-                    Note = "The calling has stopped. The Guild took your warning out. Nobody can tell you whether it arrived.",
+                    Id = WarnedEvent, Title = "No Word", MinTurn = 8, AfterEventId = MargueriteEvent, When = If(Flags.GuildWarned), RaisesFlags = All(Flags.MargueriteResolved),
+                    Note = "The calling has stopped. The Guild took your warning out. Nobody can tell you whether it arrived. Roe has the channel kept open. She does not say why.",
                     Choices = Continue("Carry on")
                 },
                 new ChapterEventDef
@@ -174,14 +139,14 @@ namespace Aetherdrift.Core
                     Choices = new List<EventChoiceDef>
                     {
                         new EventChoiceDef { Label = "Share your position", Detail = "Trades cost 6 alloy, not 10. Someone else may learn where you are.",
-                            TrustDelta = 30, SetFlag = Flags.SharedCoordinates, ResultText = "The Guild has your position.", Lines = Says(Script.GuildShare) },
+                            Trust = new List<TrustChange> { new TrustChange(Factions.Guild, 30) }, SetFlag = Flags.SharedCoordinates, ResultText = "The Guild has your position.", Lines = Says(Script.GuildShare) },
                         new EventChoiceDef { Label = "Spoof your signal, steal their map", Detail = "The derelict yields 60% more. Signature {noise}. The Guild will sell you no more fuel.",
-                            TrustDelta = -60, NoiseDelta = 10, SetFlag = Flags.SalvageMap, ResultText = "Their salvage map opens across the bridge.", Lines = Says(Script.GuildSpoof) }
+                            Trust = new List<TrustChange> { new TrustChange(Factions.Guild, -60) }, NoiseDelta = 10, SetFlag = Flags.SalvageMap, ResultText = "Their salvage map opens across the bridge.", Lines = Says(Script.GuildSpoof) }
                     }
                 },
                 new ChapterEventDef
                 {
-                    Id = HumEvent, Title = "The Hum", RequiresFlags = All(Flags.Scanned(Derelict)), FocusNodeId = Derelict,
+                    Id = HumEvent, Title = "The Hum", When = If(Flags.Scanned(Derelict)), FocusNodeId = Derelict,
                     Lines = Says(Script.Hum),
                     Choices = new List<EventChoiceDef>
                     {
@@ -193,8 +158,10 @@ namespace Aetherdrift.Core
                 },
                 new ChapterEventDef
                 {
-                    Id = WallEvent, Title = "The Wall", RequiresFlags = All(Flags.SweepSurvived), AfterEventId = HumEvent, FocusNodeId = Derelict,
+                    Id = WallEvent, Title = "The Wall", When = If(Flags.SweepSurvived), AfterEventId = HumEvent, FocusNodeId = Derelict,
                     Lines = Says(Script.Wall),
+                    Note = "Halloran built the Lantern. Nine years of it. The crews were told the design was human.",
+                    Notes = new List<TextDef> { new TextDef("The cutters have opened a way in, and nobody can stop looking.", If(Flags.CutDerelict)) },
                     Choices = new List<EventChoiceDef>
                     {
                         new EventChoiceDef { Label = "Keep the drawing", Detail = "Cut the panel out. +6 alloy with it. Signature {noise}.",
@@ -205,17 +172,41 @@ namespace Aetherdrift.Core
                 },
                 new ChapterEventDef
                 {
-                    Id = CrossingEvent, Title = "The Crossing", RequiresFlags = All(Flags.MargueriteResolved), RequiresFullHolds = true, Repeats = true, NotNearSweep = true,
+                    Id = OtherArkEvent, Title = "The Other Ark", When = If(Flags.OtherArk, Flags.Scanned(OtherArk)), FocusNodeId = OtherArk,
+                    Lines = Says(Script.Say("other_ark")),
+                    Note = "Her log ends: {ark_log} Under it somebody has scratched: {ark_fate}. There is alloy left in her holds.",
+                    Choices = Continue("Carry on")
+                },
+                new ChapterEventDef
+                {
+                    Id = CrossingEvent, Title = "The Crossing", When = If(Flags.MargueriteResolved), RequiresFullHolds = true, Repeats = true, NotNearSweep = true,
                     Lines = Says(Script.Cross),
                     Choices = new List<EventChoiceDef>
                     {
                         new EventChoiceDef { Label = "Go", Detail = "Leave for the Amber Drift, loudly. Ends the chapter.",
-                            NoiseDelta = 40, Result = ChoiceResult.BeginChapterTwo, ResultText = "The Vesper leaves the Shallows." },
+                            NoiseDelta = 40, Result = ChoiceResult.Cross, ResultText = "The Vesper leaves the Shallows." },
                         new EventChoiceDef { Label = "Stay", Detail = "Stay dark here until turn 10 is over.",
                             ResultText = "Not yet." }
                     }
                 }
             }
         };
+
+        static List<TextDef> Summary()
+        {
+            const string told = "You told the Guild where you sleep", took = "You took the Guild's map", kept = "ou kept the drawing of the Lantern.", burned = "ou destroyed the drawing of the Lantern.";
+            TextDef T(string text, List<string> all, params string[] none) => new TextDef(text, new Condition { All = all, None = All(none) });
+            return new List<TextDef>
+            {
+                T(told + ", and y" + kept, All(Flags.SharedCoordinates, Flags.KeptDrawing)), T(told + ", and y" + burned, All(Flags.SharedCoordinates, Flags.BurnedDrawing)),
+                T(told + ".", All(Flags.SharedCoordinates), Flags.KeptDrawing, Flags.BurnedDrawing),
+                T(took + ", and y" + kept, All(Flags.SalvageMap, Flags.KeptDrawing)), T(took + ", and y" + burned, All(Flags.SalvageMap, Flags.BurnedDrawing)),
+                T(took + ".", All(Flags.SalvageMap), Flags.KeptDrawing, Flags.BurnedDrawing),
+                T("Y" + kept, All(Flags.KeptDrawing), Flags.SharedCoordinates, Flags.SalvageMap), T("Y" + burned, All(Flags.BurnedDrawing), Flags.SharedCoordinates, Flags.SalvageMap),
+                T("You answered the Marguerite, and forty people came aboard.", All(Flags.Answered, Flags.MargueriteResolved)), T("You answered the Marguerite.", All(Flags.Answered), Flags.MargueriteResolved),
+                T("You did not answer the Marguerite.", All(Flags.StayedSilent)),
+                T("You paid the Guild to warn the Marguerite. You have not heard whether it arrived.", All(Flags.GuildWarned))
+            };
+        }
     }
 }

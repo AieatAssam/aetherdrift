@@ -56,13 +56,19 @@ namespace Aetherdrift.EditorTools
         static (Crack main, List<Crack> all, List<Section> sections) Rift()
         {
             var line = Jag(Spline(2.5f, 5, 4, 12, 5, 23, 6.5f, 31, 7, 36.5f, 6.7f, 41, 8.2f, 44.2f, 7.4f, 49, 4.4f, 54.5f, 4, 61, 9, 68, 19, 73), 3, 1, false);
-            int first = Closest(line, Lon(6.7f, 40.4f)); var main = new Crack { P = line, At = line.Select((_, i) => Mathf.Abs(i - first) / (line.Length - 1f) * RiftSeconds).ToArray(), Weight = 1 };
+            int first = Closest(line, Lon(6.7f, 40.4f)); // It opens in several places, each on its own, and the lengths grow until they meet: where along the line, and how long after the first.
+            var starts = new (int at, float wait)[] { (first, 0), (Closest(line, Lon(7.6f, 47.6f)), .5f), (Closest(line, Lon(6.4f, 33.4f)), .9f), (Closest(line, Lon(4.4f, 55)), 1.4f), (Closest(line, Lon(5, 25)), 2.1f), (Closest(line, Lon(8, 67)), 2.8f), (Closest(line, Lon(3.6f, 11)), 3.4f) };
+            var main = new Crack { P = line, At = line.Select((_, i) => starts.Min(o => o.wait + Mathf.Abs(i - o.at) / (line.Length - 1f) * RiftSeconds * 2.6f)).ToArray(), Weight = 1 };
             var all = new List<Crack> { main };
             Crack Split(float seed, float weight, float speed, Vector3[] p)
             {
                 int root = Closest(line, p[0]); p[0] = line[root]; p = Jag(Resample(p, .0016f), seed, .8f, true); float start = main.At[root] + .5f; var c = new Crack { P = p, At = p.Select((_, i) => start + i * .0016f / speed).ToArray(), Weight = weight }; all.Add(c); return c;
             }
-            Split(11, .50f, .060f, Spline(6.9f, 33.5f, 2, 35, -2.5f, 34.4f, -6, 35.3f)); Split(23, .42f, .045f, Spline(5, 22, 10.5f, 19.5f, 15, 20)); Split(31, .40f, .05f, Spline(4.1f, 58, -1, 59.4f, -6, 58.5f)); Split(47, .3f, .04f, Spline(4.2f, 13.5f, 0, 15.5f, -3, 15));
+            // Some start at the line, some far from it and run in to join it.
+            void Lone(float seed, float weight, float speed, float wait, float from, Vector3[] p) { var c = Split(seed, weight, speed, p); int o = (int)(from * (c.P.Length - 1)); for (int i = 0; i < c.At.Length; i++) c.At[i] = wait + Mathf.Abs(i - o) * .0016f / speed; }
+            Lone(11, .85f, .050f, .7f, .45f, Spline(6.9f, 37.2f, 2.6f, 35.6f, -2.5f, 36.4f, -7, 34.8f)); Lone(17, .80f, .045f, 1.2f, .70f, Spline(7.0f, 39.4f, 10.4f, 38.0f, 13.6f, 39.2f, 17.4f, 37.4f)); Lone(19, .75f, .050f, 1.7f, .60f, Spline(7.6f, 43.2f, 11.2f, 44.6f, 13.8f, 43.6f, 17.6f, 45.8f));
+            Lone(29, .70f, .045f, .9f, .55f, Spline(6.8f, 41.6f, 3.4f, 41.4f, .6f, 42.8f, -3.4f, 42.0f)); Lone(37, .60f, .045f, 2.0f, .40f, Spline(11.0f, 38.2f, 12.2f, 35.4f, 11.2f, 33.0f, 13.0f, 30.6f));
+            Split(23, .42f, .045f, Spline(5, 22, 10.5f, 19.5f, 15, 20)); Split(31, .40f, .05f, Spline(4.1f, 58, -1, 59.4f, -6, 58.5f)); Split(47, .3f, .04f, Spline(4.2f, 13.5f, 0, 15.5f, -3, 15));
             // Sections of crust between the line and a crack behind it.
             var sections = new List<Section>();
             void Cut(Vector3[] back, float seed, float thick, float deep)
@@ -134,7 +140,7 @@ namespace Aetherdrift.EditorTools
         static Mesh Crusts(List<Section> sections)
         {
             // one: kind (1 ground, 2 rock of a loose section, 3 pit), section, depth 0..1 through the crust, distance along.   two: arrival, across, 0, 0
-            var b = new Buffer(2); const int U = 420, V = 84, ROWS = 14;
+            var b = new Buffer(2); const int U = 420, V = 84, ROWS = 36;
             for (int k = 0; k < sections.Count; k++)
             {
                 var s = sections[k]; var f = Resample(s.Front, 0, U); var g = Resample(s.Back, 0, U); var at = Enumerable.Range(0, U).Select(i => s.FrontAt[Mathf.Min(i * s.FrontAt.Length / U, s.FrontAt.Length - 1)]).ToArray();
@@ -154,7 +160,7 @@ namespace Aetherdrift.EditorTools
                     {
                         var wall = new Vector3[U, ROWS]; for (int i = 0; i < U; i++) for (int r = 0; r < ROWS; r++)
                         {
-                            float z = r / (ROWS - 1f); var edge = Flat(i, side); var inward = (Flat(i, side == 0 ? .1f : .9f) - edge).normalized; float cut = Mathf.Sin(z * Mathf.PI) * (.007f * Shelf(edge, z) + .006f * (Rough(edge * (1 - z * .06f), 11 + k) + .5f)) * Body(i); wall[i, r] = (edge + inward * cut * (pit ? -.6f : 1)).normalized * (1 - Floor(i, side) * z);
+                            float z = r / (ROWS - 1f); var edge = Flat(i, side); var inward = (Flat(i, side == 0 ? .1f : .9f) - edge).normalized; var here = edge * (1 - z * depth * 1.6f); float cut = Mathf.Sin(z * Mathf.PI) * (.003f * Shelf(here, z) + .007f * (Rough(here * 1.3f, 11 + k) + Noise(here * 210) * .16f + .5f)) * Body(i); wall[i, r] = (edge + inward * cut * (pit ? -.6f : 1)).normalized * (1 - Floor(i, side) * z);
                         }
                         var look = (Flat(U / 2, side == 0 ? .2f : .8f) - Flat(U / 2, side)).normalized * (pit ? 1 : -1); Patch(b, wall, look, (i, r) => new Vector4(kind, k, r / (ROWS - 1f), i / (U - 1f)), (i, r) => new Vector4(at[i], side, 0, 0));
                     }
@@ -170,22 +176,22 @@ namespace Aetherdrift.EditorTools
         /// <summary>Points on ballistic paths. Threads leave one place in one direction, one point after another, so they draw arcs; the rest makes the curtain between them.</summary>
         static Mesh Ejecta(Crack main)
         {
-            var b = new Buffer(2); int n = main.P.Length;
+            var b = new Buffer(2); int n = main.P.Length; bool drop = false;      // the numbers of what is left out are still drawn: the stars and windows after it depend on them
             void Point(float s, Vector3 way, float speed, float wait, float size, float light)
             {
-                int i = Mathf.Clamp(Mathf.RoundToInt(s * (n - 1)), 0, n - 1); var p = main.P[i]; var v = way.normalized * speed; int q = b.Count; float seed = R();
+                int i = Mathf.Clamp(Mathf.RoundToInt(s * (n - 1)), 0, n - 1); var p = main.P[i]; var v = way.normalized * speed; int q = b.Count; float seed = R(); if (drop) return;
                 foreach (var c in new[] { new Vector2(-1, -1), new Vector2(-1, 1), new Vector2(1, 1), new Vector2(1, -1) }) b.Add(p, v, new Vector4(c.x, c.y, size, light), new Vector4(main.At[i] + wait, seed, s, 0)); b.Tri(q, q + 1, q + 2); b.Tri(q, q + 2, q + 3);
             }
             Vector3 Lean(float s, float amount) { int i = Mathf.Clamp(Mathf.RoundToInt(s * (n - 1)), 1, n - 2); var p = main.P[i]; var t = (main.P[Mathf.Min(i + 6, n - 1)] - main.P[Mathf.Max(i - 6, 0)]).normalized; var side = Vector3.Cross(p, t); return p + side * Gauss() * amount + t * Gauss() * amount * .8f; }
             for (int j = 0; j < 120; j++)
             {
-                float s = R(.02f, .98f), f = Force(s); if (R() > f + .1f) continue; var way = Lean(s, .13f); float speed = .058f * f * Mathf.Pow(R(.45f, 1f), .8f), spread = R(.010f, .034f), from = R(0, 5f), length = R(4f, 10f); int count = (int)(R(150, 420) * (.4f + f));
-                for (int i = 0; i < count; i++) Point(s + Gauss() * .0025f, way + new Vector3(Gauss(), Gauss(), Gauss()) * spread, speed * R(.90f, 1.06f), .3f + from + length * R(), .0008f * Mathf.Pow(1 - R(0, .995f), -.30f), R(.18f, .55f));
+                float s = R(.02f, .98f), f = Force(s); if (R() > f + .1f) continue; var way = Lean(s, .13f); float speed = .040f * f * Mathf.Pow(R(.45f, 1f), .8f), spread = R(.010f, .034f), from = R(0, 5f), length = R(4f, 10f); int count = (int)(R(150, 420) * (.4f + f));
+                drop = j % 10 >= 2; for (int i = 0; i < count; i++) Point(s + Gauss() * .0025f, way + new Vector3(Gauss(), Gauss(), Gauss()) * spread, speed * R(.90f, 1.06f), .3f + from + length * R(), .0008f * Mathf.Pow(1 - R(0, .995f), -.30f), R(.18f, .55f));
             }
             for (int i = 0; i < 90000; i++)
             {
-                float s = R(.01f, .99f), f = Force(s) * (1 + Noise(new Vector3(s * 130, 0, 3)) * .9f); if (R() > f * 1.4f) continue;
-                Point(s, Lean(s, .05f + .08f * R() * R()), .048f * f * Mathf.Pow(R(), .55f), .2f + 13f * R(), .0009f * Mathf.Pow(1 - R(0, .995f), -.32f), R(.3f, .9f));
+                float s = R(.01f, .99f), f = Force(s) * (1 + Noise(new Vector3(s * 130, 0, 3)) * .9f); if (R() > f * 1.4f) continue; drop = i % 10 >= 3;
+                Point(s, Lean(s, .05f + .08f * R() * R()), .030f * f * Mathf.Pow(R(), .8f), .2f + 13f * R(), .0009f * Mathf.Pow(1 - R(0, .995f), -.32f), R(.3f, .9f));
             }
             Debug.Log($"AETHERDRIFT ejecta {b.Count / 4} points"); return b.Make("Ejecta", 2.4f);
         }
@@ -213,16 +219,11 @@ namespace Aetherdrift.EditorTools
             a = Gauss() * 1.45f; float wide = .018f + .030f * Mathf.Exp(-a * a * .9f) + .025f * Mathf.Abs(a), r = 1.52f + .17f * a + Gauss() * wide * (1 + .5f * Mathf.PerlinNoise(a * 5 + 9, 2)); if (R() < .12f) r += Mathf.Abs(Gauss()) * .35f; r = Mathf.Max(r, 1.10f);
             speed = .013f * Mathf.Pow(r, -1.5f); return new Vector3(Mathf.Cos(a) * r, Gauss() * .028f * (1 + .8f * Mathf.Abs(a)), Mathf.Sin(a) * r);
         }
-        static Mesh ArcDust()
+        /// <summary>The first debris arc is gone, but its random numbers are still drawn, so the windows, stars and settlements after it stay where they were.</summary>
+        static void SpentDraws()
         {
-            var b = new Buffer(2);
-            for (int i = 0; i < 90000; i++) { var p = ArcPlace(out float w, out _); if (Noise(p * 6) + Noise(p * 17) * .6f < R(-.65f, .45f)) continue; int q = b.Count; float seed = R(), size = .0011f * Mathf.Pow(1 - R(0, .997f), -.33f), light = R(.25f, .9f); foreach (var c in new[] { new Vector2(-1, -1), new Vector2(-1, 1), new Vector2(1, 1), new Vector2(1, -1) }) b.Add(p, Vector3.up, new Vector4(c.x, c.y, size, light), new Vector4(w, seed, 0, 0)); b.Tri(q, q + 1, q + 2); b.Tri(q, q + 2, q + 3); }
-            return b.Make("ArcDust", 3f);
-        }
-        static Mesh ArcShards()
-        {
-            var b = new Buffer(2); for (int i = 0; i < 5200; i++) { var p = ArcPlace(out float w, out float a); float size = .0013f * Mathf.Pow(1 - R(0, .9985f), -.44f) * Mathf.Exp(-a * a * .12f); Chip(b, size, new Vector4(p.x, p.y, p.z, R()), new Vector4(0, 0, 0, w)); }
-            return b.Make("ArcShards", 3f);
+            for (int i = 0; i < 5200; i++) { ArcPlace(out _, out _); R(); R(); for (int k = 0; k < 6; k++) { R(); Gauss(); Gauss(); Gauss(); } }
+            for (int i = 0; i < 90000; i++) { var p = ArcPlace(out _, out _); if (Noise(p * 6) + Noise(p * 17) * .6f < R(-.65f, .45f)) continue; R(); R(); R(); }
         }
     }
 }

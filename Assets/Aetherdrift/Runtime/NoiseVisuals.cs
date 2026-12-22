@@ -26,8 +26,10 @@ namespace Aetherdrift
 
         readonly List<Pulse> pulses = new List<Pulse>();
         MaterialPropertyBlock block;
-        Vignette vignette;
+        Vignette vignette; ColorAdjustments grade; float open, dim = 1f;
         float level, camouflage, sweep, callIn, calling;
+        /// <summary>How far the light of a sweep has come up, 0 to 1.</summary>
+        public static float SweepLight { get; private set; }
 
         void Awake()
         {
@@ -39,7 +41,7 @@ namespace Aetherdrift
                 view.enabled = false;
                 pulses.Add(new Pulse { View = view });
             }
-            volume.profile.TryGet(out vignette);
+            volume.profile.TryGet(out vignette); if (volume.profile.TryGet(out grade)) open = grade.postExposure.value;
         }
 
         void Start() { GameRoot.Instance.NoisePulse += OnPulse; GameRoot.Instance.Started += Clear; }
@@ -52,6 +54,8 @@ namespace Aetherdrift
         {
             var oldest = pulses[0];
             foreach (var p in pulses) if (p.Age > oldest.Age) oldest = p;
+            // One pulse and the ship's own ring, never a crowd of them; and the pulse is the fainter of the two.
+            foreach (var p in pulses) if (p != oldest && p.View.enabled) { p.Age = 1f; p.View.enabled = false; }
             oldest.Age = 0; oldest.Strength = intensity;
             oldest.View.transform.position = origin;
             // The ship's own pulse lies in the ring plane. Distant ones lean toward the lens, or they would read as a line.
@@ -69,7 +73,7 @@ namespace Aetherdrift
             calling += Time.deltaTime; callIn -= Time.deltaTime;
             if (callIn > 0f) return;
             callIn = 2.2f;
-            OnPulse(GameRoot.ToWorld(game.Node(ChapterOneContent.Marguerite).Position), Mathf.Lerp(0.45f, 1f, calling / 30f));
+            OnPulse(GameRoot.Instance.PlaceOf(ChapterOneContent.Marguerite), Mathf.Lerp(0.45f, 1f, calling / 30f));
         }
 
         void Update()
@@ -82,15 +86,18 @@ namespace Aetherdrift
             sweep = Mathf.MoveTowards(sweep, game.State.Sweep == SweepPhase.Active ? 1f : game.State.Sweep == SweepPhase.Warned ? 0.35f : 0f, Time.deltaTime);
             Shader.SetGlobalFloat(NoiseLevel, level);
             Shader.SetGlobalFloat(Camouflage, camouflage);
-            Shader.SetGlobalFloat(Sweep, sweep);
+            Shader.SetGlobalFloat(Sweep, sweep); SweepLight = sweep;
             Shader.SetGlobalVector(VesperPosition, vesper.position);
 
-            ring.position = vesper.position;
+            ring.position = vesper.position + Vector3.down * .62f;      // under the keel: it must never cut through her
             ring.localScale = Vector3.one * Mathf.Lerp(11f, 34f, level);
+            // Behind a chapter's name the lens is stopped down, so the star stays white.
+            dim = Mathf.MoveTowards(dim, Journey.Stage == Stage.Card ? 1f : 0f, Time.deltaTime / 1.6f);
+            if (grade != null) grade.postExposure.value = open - 1.7f * Mathf.SmoothStep(0, 1, dim);
             if (vignette != null)
             {
-                vignette.intensity.value = Mathf.Lerp(0.28f, 0.46f, sweep);
-                vignette.color.value = Color.Lerp(Color.black, new Color(0.22f, 0.01f, 0.02f), sweep);
+                vignette.intensity.value = Mathf.Lerp(0.28f, 0.52f, sweep);
+                vignette.color.value = Color.Lerp(Color.black, new Color(0.01f, 0.012f, 0.016f), sweep);
             }
 
             RingTheCall(game);
@@ -101,7 +108,7 @@ namespace Aetherdrift
                 p.Age += Time.deltaTime / Mathf.Lerp(1.2f, 2.4f, p.Strength);
                 if (p.Age >= 1f) { p.View.enabled = false; continue; }
                 block.SetFloat(PulseAge, p.Age);
-                block.SetFloat(PulseStrength, p.Strength);
+                block.SetFloat(PulseStrength, p.Strength * .5f);
                 p.View.SetPropertyBlock(block);
             }
         }

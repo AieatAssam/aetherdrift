@@ -5,7 +5,7 @@ using UnityEngine.SceneManagement;
 namespace Aetherdrift
 {
     /// <summary>
-    /// Turns the simulation's events into music and dread: tension, sweeps, noise pulses, win and loss.
+    /// Turns the simulation's events into music and dread: the chapter's bed, tension, sweeps, noise pulses, endings, and the sounds the story asks for by name.
     /// Attaches itself to any scene with a GameRoot. Player actions make their own sounds elsewhere.
     /// </summary>
     public sealed class AudioReactor : MonoBehaviour
@@ -45,6 +45,7 @@ namespace Aetherdrift
             root.Changed += OnChanged;
             root.NoisePulse += OnNoisePulse;
             root.SweepChanged += OnSweepChanged;
+            root.Cued += OnCued;
             root.Ended += OnEnded;
             if (root.Game != null) OnStarted();
         }
@@ -56,11 +57,16 @@ namespace Aetherdrift
             root.Changed -= OnChanged;
             root.NoisePulse -= OnNoisePulse;
             root.SweepChanged -= OnSweepChanged;
+            root.Cued -= OnCued;
             root.Ended -= OnEnded;
         }
 
         static bool InPrologue => AudioDirector.CurrentCue == "prologue";
-        bool Playing => root.Game != null && root.Game.State.Outcome == Outcome.Playing;
+        string Bed => root.Game.Chapter.Bed;
+        /// <summary>The sound of the place she is anchored at, if it has one.</summary>
+        string loop;
+        /// <summary>An ending's score, waiting for the Array to finish sounding.</summary>
+        bool Playing => root.Game != null && root.Game.State.Outcome == Outcome.None;
 
         void OnStarted()
         {
@@ -69,8 +75,12 @@ namespace Aetherdrift
             pulse = 0f;
             sweepSound = null;
             nextGroan = Time.unscaledTime + Random.Range(18f, 30f);
-            if (!InPrologue && Playing) AudioDirector.Music("shallows");
-            Follow();
+            if (loop != null) AudioDirector.Loop(loop, 0f);
+            loop = null;
+            // The intro runs on into Chapter 1. Anywhere else its score has no business being heard.
+            closed = false;
+            if ((Playing || Journey.Stage == Stage.Title) && !(InPrologue && !AudioDirector.CueFinished && root.Game.Chapter.Number == 1)) AudioDirector.Music(Bed);
+            if (Playing) Follow(); else Quieten();
         }
 
         void OnChanged()
@@ -89,10 +99,21 @@ namespace Aetherdrift
 
             var here = root.Game.Node(root.Game.State.LocationId);
             var selected = root.Game.Node(root.SelectedNodeId);
-            bool aboard = here != null && here.Type == SectorType.Derelict;
-            bool heard = selected != null && selected.Type == SectorType.Derelict && root.Game.NodeStateOf(selected.Id).Scanned;
-            float hum = InPrologue ? 0f : aboard ? 0.5f : heard ? 0.32f : 0f;
-            AudioDirector.Loop("derelict_hum", phase == SweepPhase.Active ? hum * 0.25f : hum);
+            bool aboard = here != null && !string.IsNullOrEmpty(here.Loop);
+            // A place already searched can be heard from a distance, when it is what the player is looking at.
+            bool heard = !aboard && selected != null && !string.IsNullOrEmpty(selected.Loop) && root.Game.NodeStateOf(selected.Id).Scanned;
+            string next = InPrologue || Journey.Stage != Stage.Play ? null : aboard ? here.Loop : heard ? selected.Loop : null;
+            if (loop != null && loop != next) AudioDirector.Loop(loop, 0f);
+            loop = next;
+            float volume = aboard ? 0.5f : 0.32f;
+            if (loop != null) AudioDirector.Loop(loop, phase == SweepPhase.Active ? volume * 0.25f : volume);
+        }
+
+        void OnCued(string id)
+        {
+            pulseMasked = true;
+            if (id == "array_fire") AudioDirector.Under(id);
+            AudioDirector.Sfx(id);
         }
 
         void OnNoisePulse(Vector3 origin, float intensity)
@@ -119,22 +140,35 @@ namespace Aetherdrift
             else if (previous == SweepPhase.Active) sweepSound = "sweep_pass";
         }
 
-        void OnEnded(Outcome outcome)
+        void Quieten()
         {
             sweepSound = null;
             pulseMasked = true;
             AudioDirector.Tension(0f);
             AudioDirector.Pressure(0f);
-            AudioDirector.Loop("derelict_hum", 0f);
+            if (loop != null) AudioDirector.Loop(loop, 0f);
+            loop = null;
             AudioDirector.Loop("radio_static", 0f);
-            if (outcome == Outcome.Extinguished)
+        }
+
+        /// <summary>The end has been heard. A finished voyage opened again from the title has not been yet.</summary>
+        bool closed;
+
+        void OnEnded(Outcome outcome)
+        {
+            closed = true;
+            Quieten();
+            if (outcome == Outcome.Lost)
             {
                 AudioDirector.Sfx("lights_off", 0.5f);
                 AudioDirector.Music("loss");
-                return;
             }
-            if (outcome == Outcome.ReachedChapterTwo) AudioDirector.Sfx("crossing", 0.75f);
-            AudioDirector.Music("victory");
+            else if (outcome == Outcome.Ending) AudioDirector.Music("");     // the film brings its own score, and its silence lasts
+            else
+            {
+                if (outcome == Outcome.Crossed) AudioDirector.Sfx("crossing", 0.75f);
+                AudioDirector.Music("victory");
+            }
         }
 
         void LateUpdate()
@@ -146,11 +180,12 @@ namespace Aetherdrift
             if (sweepSound != null) AudioDirector.Sfx(sweepSound);
             sweepSound = null;
 
+            if (root.Game != null && !Playing && !closed && Journey.Stage == Stage.Play) OnEnded(root.Game.State.Outcome);
             if (!Playing) return;
             // Left alone, the end of the prologue hands over to the game.
             if (InPrologue)
             {
-                if (AudioDirector.CueFinished) { AudioDirector.Music("shallows"); Follow(); }
+                if (AudioDirector.CueFinished) { AudioDirector.Music(Bed); Follow(); }
                 return;
             }
 

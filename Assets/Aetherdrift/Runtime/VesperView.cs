@@ -6,14 +6,6 @@ namespace Aetherdrift
     /// <summary>Moves the ship to its anchorage and gives it weight.</summary>
     public sealed class VesperView : MonoBehaviour
     {
-        public static Vector3 AnchorOffset(SectorType type) => type switch
-        {
-            // Inside the gas, but alongside anything solid.
-            SectorType.NebulaPocket => Vector3.zero,
-            SectorType.Derelict => new Vector3(-1.5f, -1.6f, -7f),
-            _ => new Vector3(2f, -2.2f, -5.5f)
-        };
-
         [SerializeField] Transform hull;
         Vector3 velocity;
 
@@ -27,10 +19,8 @@ namespace Aetherdrift
 
         Vector3 Goal()
         {
-            var game = GameRoot.Instance.Game;
-            var node = game.Node(game.State.LocationId);
-            if (node == null) return Vector3.zero;
-            return GameRoot.ToWorld(node.Position) + AnchorOffset(node.Type);
+            var root = GameRoot.Instance; string at = root.Game.State.LocationId;
+            return string.IsNullOrEmpty(at) ? Vector3.zero : root.AnchorageOf(at);
         }
 
         void Snap()

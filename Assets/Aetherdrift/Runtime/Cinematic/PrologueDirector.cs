@@ -33,7 +33,7 @@ namespace Aetherdrift.Cinematic
             (54, Shot.MoonShadow), (64, Shot.LastEvening), (76f, Shot.CrustClose), (79.6f, Shot.BreakWide), (84, Shot.Aftermath), (95, Shot.Rule), (106, Shot.Title)
         };
         // Slow dissolves; everything else is a hard cut. Time of the cut, and how long the pictures overlap before it.
-        static readonly (float at, float length)[] Dissolves = { (18f, 2.0f), (95f, 2.6f) };
+        static readonly (float at, float length)[] Dissolves = { (18f, 2.0f) };
         // The Lantern's calls: when, and how strong. After 48 it falters; at 71 it is dead.
         static readonly Vector2[] Calls =
         {
@@ -107,6 +107,7 @@ namespace Aetherdrift.Cinematic
             if (t >= 53.5f && t < 55.6f) return t < 54f ? Smooth(53.5f, 53.98f, t) : 1 - Smooth(54f, 55.5f, t);
             if (t >= 63.6f && t < 65f) return t < 64f ? Smooth(63.6f, 63.98f, t) : 1 - Smooth(64f, 64.4f, t);
             if (t >= 84f && t < 85.6f) return 1 - Smooth(84.1f, 85.5f, t);
+            if (t >= 93.9f && t < 96.4f) return t < 95f ? Smooth(93.9f, 94.95f, t) : 1 - Smooth(95.02f, 96.4f, t);      // two pictures of one ship can not be laid over each other
             if (t > 103.4f) return Mathf.Max(.34f * Smooth(103.4f, 106.5f, t), Smooth(110.8f, 111.9f, t));     // the name stands over the sky the game opens on
             return 0;
         }
@@ -152,19 +153,19 @@ namespace Aetherdrift.Cinematic
             switch (shot)
             {
                 case Shot.Lantern:
-                    sun = Dir(new Vector3(.90f, -.50f, .38f)); glow = LanternGlow(t); earth = Sets[(int)shot].transform.Find("Earth"); ambient = Rgb(.10f, .14f, .25f, .10f, 5f);
+                    sun = Dir(new Vector3(.90f, -.50f, .38f)); glow = LanternGlow(t); earth = Sets[(int)shot].transform.Find("Earth"); ambient = Rgb(.17f, .15f, .14f, .10f, 5f);
                     fill = Dir(new Vector3(-.35f, -.45f, -1f), .35f); fillColor = Rgb(1f, .74f, .50f, 7f); sunColor = Rgb(1, .93f, .84f, 3.8f); city.y = .62f; city.z = .05f; skyTurn = Quaternion.Euler(10, 200, 38); sky.x = .16f;
                     break;
                 case Shot.Waiting:
-                    sun = Dir(new Vector3(-.9f, .25f, -.55f)); sunColor = Rgb(1, .92f, .82f, 1.5f); glow = LanternGlow(t); skyTurn = Quaternion.Euler(18, 118, 52); sky.x = .30f;
-                    fill = Dir(new Vector3(-.5f, -.5f, -1), .4f); fillColor = Rgb(.45f, .62f, 1f, 2.6f); ambient = Rgb(.10f, .14f, .25f, .10f);
+                    sun = Dir(new Vector3(.93f, -.20f, .31f)); sunColor = Rgb(1, .92f, .82f, 3.2f); glow = LanternGlow(t); earth = Sets[(int)shot].transform.Find("Earth"); city.y = 1.0f; city.z = .05f; skyTurn = Quaternion.Euler(18, 118, 52); sky.x = .30f;
+                    fill = Dir(new Vector3(-.5f, -.5f, -1), .4f); fillColor = Rgb(1f, .76f, .53f, 4.6f); ambient = Rgb(.17f, .15f, .14f, .10f);
                     break;
                 case Shot.Triton: sun = Dir(new Vector3(-.82f, .16f, .48f)); sky.w = .7f; sunColor = Rgb(.95f, .97f, 1, 3.0f); skyTurn = Quaternion.Euler(70, 10, 20); ambient = Rgb(.10f, .20f, .45f, .035f); fill = Dir(new Vector3(.4f, .4f, .5f), .5f); fillColor = Rgb(.12f, .28f, .75f, .10f); break;
-                case Shot.Titan: sun = Dir(new Vector3(.62f, .17f, -.76f)); sunColor = Rgb(1, .95f, .86f, 3.4f); skyTurn = Quaternion.Euler(-40, 150, 80); break;
+                case Shot.Titan: sun = Dir(new Vector3(.90f, .40f, .02f)); sunColor = Rgb(1, .96f, .90f, 3.0f); skyTurn = Quaternion.Euler(-40, 150, 80); break;
                 case Shot.Ceres: sun = Dir(new Vector3(-.78f, .40f, .10f)); sunColor = Rgb(1, .95f, .88f, 5.0f); skyTurn = Quaternion.Euler(12, 262, 24); sky.x = .16f; ambient = Rgb(.10f, .12f, .2f, .02f); break;
                 case Shot.StarsOut:
                     sun = Dir(new Vector3(-.9f, .3f, -.5f)); sunColor = Rgb(1, .92f, .82f, 1.0f); glow = LanternGlow(t); skyTurn = StarsOutSky; sky.x = .24f; sky.w = 1.5f; sky.z = Mathf.Pow(Line(43.6f, 53.6f, t), 1.15f);
-                    fill = Dir(new Vector3(-.4f, -.6f, -1), .4f); fillColor = Rgb(.45f, .62f, 1f, 2.4f); ambient = Rgb(.10f, .14f, .25f, .08f);
+                    fill = Dir(new Vector3(-.4f, -.6f, -1), .4f); fillColor = Rgb(1f, .76f, .53f, 4.2f); ambient = Rgb(.17f, .15f, .14f, .08f);
                     break;
                 case Shot.MoonShadow:
                     sun = Dir(new Vector3(-1, .1f, .3f)); sunColor = Vector4.zero; fill = Dir(new Vector3(.75f, .50f, .50f), .04f); fillColor = Rgb(.45f, .68f, 1f, 5.4f); ambient = Rgb(.10f, .15f, .28f, .25f);
@@ -200,7 +201,7 @@ namespace Aetherdrift.Cinematic
             Shader.SetGlobalVector(Sun, sun); Shader.SetGlobalVector(SunColor, sunColor); Shader.SetGlobalVector(Fill, fill); Shader.SetGlobalVector(FillColor, fillColor); Shader.SetGlobalVector(Ambient, ambient);
             Shader.SetGlobalVector(City, city); Shader.SetGlobalVector(Break, broken); Shader.SetGlobalVector(Sky, sky); Shader.SetGlobalVector(Windows, windows);
             Shader.SetGlobalVector(Lantern, new Vector4(lantern.x, lantern.y, lantern.z, glow));
-            var call = Waves(t, shot == Shot.Waiting ? 5.5f : 6.5f); call.w = shot == Shot.Lantern ? 0 : shot == Shot.StarsOut ? Mathf.Lerp(1f, .25f, Line(46, 53, t)) : 1f; Shader.SetGlobalVector(Call, call);
+            var call = Waves(t, shot == Shot.Waiting ? 5.5f : 6.5f); call.w = shot == Shot.Lantern || shot == Shot.Waiting ? 0 : shot == Shot.StarsOut ? Mathf.Lerp(1f, .25f, Line(46, 53, t)) : 1f; Shader.SetGlobalVector(Call, call);
             if (shot == Shot.Titan) { var g = Sets[(int)shot].transform.Find("Saturn"); Shader.SetGlobalVector(Giant, new Vector4(g.position.x, g.position.y, g.position.z, g.lossyScale.x)); }
             Shader.SetGlobalVector(Sweep, new Vector4(SweepFrom.x, SweepFrom.y, SweepFrom.z, SweepStart)); var m = Matrix4x4.Rotate(skyTurn); Shader.SetGlobalVector(Row0, m.GetRow(0)); Shader.SetGlobalVector(Row1, m.GetRow(1)); Shader.SetGlobalVector(Row2, m.GetRow(2));
             Key.transform.rotation = Quaternion.LookRotation(-(Vector3)sun);
@@ -208,7 +209,9 @@ namespace Aetherdrift.Cinematic
         }
 
         // The Sun stands still for every picture of the breaking Earth; only the eye moves.
-        static readonly Vector4 EarthSun = Dir(new Vector3(-0.91058f, 0.25465f, 0.38170f)), RuinSun = Dir(new Vector3(-0.90919f, 0.40987f, 0.07336f));
+        static readonly Vector4 EarthSun = Dir(new Vector3(-0.91058f, 0.25465f, 0.38170f));
+        /// <summary>Weeks later, seen from further round. The builder gives it to the broken Earth as well.</summary>
+        public static readonly Vector4 RuinSun = Dir(new Vector3(-0.82307f, 0.42902f, -0.37215f));
         // The last look back shows the same Earth, sky and Sun as the wide view, turned to where the Vesper is.
         static readonly Quaternion RuinTurn = Quaternion.LookRotation(new Vector3(-0.47477f, -0.28867f, 0.83142f), new Vector3(0.16346f, 0.89932f, 0.40559f));
         readonly Matrix4x4[] sections = new Matrix4x4[4];
@@ -299,7 +302,7 @@ namespace Aetherdrift.Cinematic
                     return tall ? Pose.Mix(new Pose(V(-4.6f, 1.0f, -26), V(-2.1f, 1.9f, 0), 50, 0), new Pose(V(-3.7f, 1.3f, -27.5f), V(-1.6f, 1.7f, 0), 50, 0), k) : Pose.Mix(new Pose(V(-3, 1.2f, -17), V(.2f, 1.7f, 0), 34, -1), new Pose(V(-2.6f, 1.6f, -18.2f), V(-1.2f, 1.7f, 0), 34, 0), k);
                 case Shot.Rule: case Shot.Title:
                     k = Glide(92, 107, t);
-                    return tall ? Pose.Mix(new Pose(V(-19, 2.6f, 3), V(0, .4f, 0), 44, 1), new Pose(V(-24, 5.2f, 1.5f), V(0, .2f, 0), 46, 0), k) : Pose.Mix(new Pose(V(-11, 1.4f, -12f), V(.6f, 1.1f, .4f), 34, 1), new Pose(V(-15, 4.0f, -13f), V(1.0f, 1.0f, 0), 36, 0), k);
+                    return tall ? Pose.Mix(new Pose(V(-19, 2.6f, 3), V(0, .4f, 0), 44, 1), new Pose(V(-24, 5.2f, 1.5f), V(0, 3.0f, 0), 46, 0), k) : Pose.Mix(new Pose(V(-11, 1.4f, -12f), V(.6f, 1.1f, .4f), 34, 1), new Pose(V(-15, 4.0f, -13f), V(1.0f, 3.3f, 0), 36, 0), k);
             }
             return new Pose(V(0, 0, -10), Vector3.zero, 30);
         }

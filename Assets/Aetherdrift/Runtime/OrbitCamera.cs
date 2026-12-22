@@ -2,6 +2,7 @@ using Aetherdrift.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.EnhancedTouch;
+using UnityEngine.Rendering.Universal;
 using Touch = UnityEngine.InputSystem.EnhancedTouch.Touch;
 
 namespace Aetherdrift
@@ -19,8 +20,12 @@ namespace Aetherdrift
         Camera cam;
         HudController hud;
         Vector3 target, targetGoal, focus;
+        /// <summary>How much further back than the player asked, so two places can share the frame.</summary>
+        float pull = 1f, swung;
+        Vector3 focusSpeed; float pullSpeed, swungSpeed, biasSpeed; Vector2Int sharpFor;
         Transform vesper;
         MargueriteView marguerite;
+        GameRoot root;
         float yawGoal, pitchGoal, distanceGoal;
         bool dragging, panning, multiTouch, answering;
         Vector2 pressAt, last;
@@ -43,44 +48,105 @@ namespace Aetherdrift
 
         void Update()
         {
-            if (GameRoot.Hold) return;
+            if (!GameRoot.Playing) return;
             if (Touch.activeTouches.Count > 0) HandleTouch();
             else { multiTouch = false; HandleMouse(); }
         }
 
+        /// <summary>
+        /// Lead the eye: follow the ship, and turn to whatever is selected or spoken of. Returns how far to stand back, 1 being the usual.
+        /// Ship and place are always both in the frame, and neither stands behind the other: the view finds the nearest point from which
+        /// it holds the two, stepping away until there is one, and swings round when they are in line.
+        /// </summary>
+        float Frame(float wide, out Vector3 look, out float swing)
+        {
+            var ship = vesper.position; swing = 0f;
+            look = Vector3.Lerp(ship * .95f, ship - Vector3.ClampMagnitude(ship * .5f, 2.4f), wide);
+            if (root == null) root = GameRoot.Instance;
+            var game = root != null ? root.Game : null;
+            if (game == null) return 1f;
+            var card = Journey.Stage == Stage.Play ? game.PendingEvent : null;
+            // A card about a contact turns the view to that contact; one about none in particular turns it to the ship, and so does the end.
+            string at = card != null ? card.FocusNodeId : Journey.Stage != Stage.Play || game.State.Outcome != Outcome.None ? "" : root.SelectedNodeId;
+            var view = root.View(at); var near = root.View(game.State.LocationId);
+            float stand = view != null && view.ViewDistance > 0f && (at == game.State.LocationId || card != null) ? view.ViewDistance / HomeDistance
+                : string.IsNullOrEmpty(at) && near != null && near.ViewDistance > 0f ? near.ViewDistance / HomeDistance : 1f;
+            // The last picture of the voyage: she grows small against what she has decided.
+            if (Journey.Stage == Stage.Play && game.State.Outcome == Outcome.Ending) return stand * 1.5f;
+            if (string.IsNullOrEmpty(at)) return stand;
+            var place = view != null && at == ChapterOneContent.Marguerite && marguerite != null ? marguerite.transform.position : root.FocusOf(at);
+            var turned = Vector3.Lerp(look, place, Mathf.Lerp(.55f, .22f, wide));
+            float half = Mathf.Tan(cam.fieldOfView * .5f * Mathf.Deg2Rad) * cam.aspect, usual = distance * stand * Narrow(cam.aspect);
+
+            // In line with the lens? Swing towards the side on which they already part.
+            var flat = place - ship; flat.y = 0f; float apart = flat.magnitude;
+            if (apart > 1.5f && Mathf.Abs(place.y - ship.y) < 5f)
+            {
+                float line = Vector3.SignedAngle(Quaternion.Euler(0, yawGoal, 0) * Vector3.forward, flat, Vector3.up);      // 0 far behind her, 180 in front
+                float off = Mathf.Abs(line) <= 90f ? Mathf.Abs(line) : 180f - Mathf.Abs(line);
+                float want = Mathf.Asin(Mathf.Clamp01(Mathf.Min(6.5f, apart * .8f) / apart)) * Mathf.Rad2Deg;
+                // Turning the camera left makes a place behind her part to the right, and one in front of her to the left.
+                float side = line >= 0f ? -1f : 1f; if (Mathf.Abs(line) > 90f) side = -side;
+                if (off < want) swing = side * Mathf.Min(28f, want - off);
+            }
+            var turn = Quaternion.Euler(0, yawGoal + swing, 0); Vector3 right = turn * Vector3.right, ahead = turn * Vector3.forward;
+            float xs = Vector3.Dot(ship - turned, right), xp = Vector3.Dot(place - turned, right), zs = Vector3.Dot(ship - turned, ahead), zp = Vector3.Dot(place - turned, ahead);
+            float own = Mathf.Lerp(3.4f, 5f, wide), its = Mathf.Lerp(2.4f, 4f, wide), most = Mathf.Lerp(2.1f, 1.9f, wide), back = 1f, low = 0f, high = 0f, hers = 0f;
+            for (; back <= most; back += .05f)
+            {
+                float d = usual * back, room = half * Mathf.Max(4f, d + zs) - own, space = half * Mathf.Max(4f, d + zp) - its;
+                hers = room; low = Mathf.Max(xs - room, xp - space); high = Mathf.Min(xs + room, xp + space);
+                if (low <= high) break;
+            }
+            // Nothing far enough holds both: then as near the place as she can stay whole in the frame. She is never lost.
+            look = turned + right * (low <= high ? Mathf.Clamp(0f, low, high) : hers > 0f ? Mathf.Clamp(xp, xs - hers, xs + hers) : xs);
+            return stand * Mathf.Min(back, most);
+        }
+
+        /// <summary>Sunlit wires against black need more than the screen's own pixels. Draw finer where the screen is coarse, and no finer than a phone can bear.</summary>
+        void Sharpen()
+        {
+            var size = new Vector2Int(Screen.width, Screen.height);
+            if (Application.isEditor || size == sharpFor || UniversalRenderPipeline.asset is not { } urp) return;
+            sharpFor = size; float pixels = Mathf.Max(1, size.x * size.y);
+            urp.renderScale = Application.isMobilePlatform ? Mathf.Min(1f, Mathf.Sqrt(2.6e6f / pixels)) : Mathf.Clamp(Mathf.Sqrt(4.6e6f / pixels), .8f, 1.6f);
+        }
+
         void LateUpdate()
         {
+            Sharpen();
             float k = 1f - Mathf.Exp(-12f * Time.unscaledDeltaTime);
             yaw = Mathf.LerpAngle(yaw, yawGoal, k);
             pitch = Mathf.Lerp(pitch, pitchGoal, k);
             distance = Mathf.Lerp(distance, distanceGoal, k);
             target = Vector3.Lerp(target, targetGoal, k);
-            // Lead the eye: follow the ship, and glance toward whatever is selected.
-            // Narrow screens see less of the sector, so they turn further.
             float wide = Mathf.InverseLerp(0.5f, 1.5f, cam.aspect);
-            var look = vesper.position * Mathf.Lerp(0.95f, 0.5f, wide);
-            // A card about a contact turns the view to that contact.
-            var game = GameRoot.Instance.Game;
-            string about = game?.PendingEvent?.FocusNodeId;
-            // One about no contact in particular turns it to the ship, and so does the end.
-            bool home = game != null && (game.PendingEvent != null || game.State.Outcome != Outcome.Playing);
-            var node = game?.Node(!string.IsNullOrEmpty(about) ? about : home ? "" : GameRoot.Instance.SelectedNodeId);
-            if (node != null) look = Vector3.Lerp(look, node.Id == ChapterOneContent.Marguerite && marguerite != null ? marguerite.transform.position : GameRoot.ToWorld(node.Position), Mathf.Lerp(0.8f, 0.22f, wide));
-            if (!dragging) focus = Vector3.Lerp(focus, look, 1f - Mathf.Exp(-2.2f * Time.unscaledDeltaTime));
+            float reach = Frame(wide, out var look, out float round);
+            bool over = Journey.Stage == Stage.Play && root != null && root.Game != null && root.Game.State.Outcome == Outcome.Ending;
+            // Every move of its own starts as gently as it stops.
+            float ease = over ? 4.5f : .62f, dt = Mathf.Clamp(Time.unscaledDeltaTime, 1e-4f, .05f);
+            if (!dragging)
+            {
+                focus = Vector3.SmoothDamp(focus, look, ref focusSpeed, ease, Mathf.Infinity, dt);
+                pull = Mathf.SmoothDamp(pull, reach, ref pullSpeed, ease, Mathf.Infinity, dt); swung = Mathf.SmoothDamp(swung, round, ref swungSpeed, ease, Mathf.Infinity, dt);
+            }
+            else { focusSpeed = Vector3.zero; pullSpeed = swungSpeed = 0f; }
             // Whatever is being looked at sits in the middle of the space the panels leave.
             float lens = 2f * Mathf.Tan(cam.fieldOfView * .5f * Mathf.Deg2Rad);
             float free = hud == null || GameRoot.Hold ? .45f : hud.FreeCentre;
-            bias = Mathf.Lerp(bias, (.5f - free) * lens * Mathf.Lerp(1f, .55f, wide), 1f - Mathf.Exp(-2.6f * Time.unscaledDeltaTime));
+            bias = Mathf.SmoothDamp(bias, (.5f - free) * lens * Mathf.Lerp(1f, hud != null && hud.CardVisible ? .95f : .55f, wide), ref biasSpeed, .62f, Mathf.Infinity, dt);
             // A slow drift so the frame is never dead still. Small enough not to disturb a tap.
             float t = Time.unscaledTime;
             var sway = new Vector2(Mathf.Sin(t * 0.11f) * 0.5f, Mathf.Sin(t * 0.17f) * 0.25f);
-            Place(transform, cam.aspect, target + focus, yaw + sway.x, pitch + sway.y, distance, bias);
+            Place(transform, cam.aspect, target + focus, yaw + swung + sway.x, pitch + sway.y, distance * pull, bias);
         }
+
+        static float Narrow(float aspect) => Mathf.Clamp(1.2f / aspect, 1f, 2.2f);
 
         public static void Place(Transform view, float aspect, Vector3 target, float yaw, float pitch, float distance, float bias = HomeBias)
         {
             // Portrait screens are narrow, so pull back until the Vesper fits.
-            distance *= Mathf.Clamp(1.2f / aspect, 1f, 1.9f);
+            distance *= Narrow(aspect);
             var rotation = Quaternion.Euler(pitch, yaw, 0);
             // Bias the view down so the bottom sheet never covers the Vesper.
             var look = target - rotation * Vector3.up * (distance * bias);

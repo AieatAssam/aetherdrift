@@ -52,7 +52,11 @@ Shader "Aetherdrift/Cinematic/Atmosphere"
                 // Airglow: one thin even band floating above the limb, with a dark gap below it. Found from where the ray passes closest, so it never crawls.
                 float low = sqrt(max(m2, 0.0)) - 1.0, H = _Band, W = _Band * 0.16; if (!hit) { float k = (low - H) / (low > H ? W * 0.55 : W); glow = exp(-k * k) + 0.10 * smoothstep(-H * 0.75, 0.0, low - H) * step(low, H); } else glow = 0.035;
                 float air = _CineBreak.w;
-                float3 side = normalize(o + d * max(0.0, -b)); float low2 = dot(side, L); sum *= lerp(1.0, smoothstep(-0.17, 0.0, low2), _Dawn);
+                float3 side = normalize(o + d * max(0.0, -b)); float low2 = dot(side, L); if (_Dawn > 0.5)
+                {
+                    // Seen this fine, daylight on the limb is a blue hair; only where the Sun is about to rise does it warm.
+                    float l = dot(sum, float3(0.30, 0.50, 0.20)), rise = smoothstep(0.036, 0.074, low2); sum = l * lerp(float3(0.16, 0.42, 1.10), float3(1.45, 0.62, 0.22), rise) * smoothstep(-0.13, 0.03, low2) * lerp(0.55, 1.1, rise);
+                }
                 float3 col = sum * _CineSunColor.rgb * 2.3 * air;
                 col += float3(0.30, 0.40, 0.13) * 0.105 * glow * _Glow * air;
                 float a = saturate((1.0 - dot(T, 0.333)) * 0.55) * air;

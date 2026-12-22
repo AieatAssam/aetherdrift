@@ -26,7 +26,8 @@ Shader "Aetherdrift/Cinematic/Flare"
             {
                 float2 p = i.uv; float r = length(p), ang = atan2(p.y, p.x);
                 float rays = 0.55 + 0.25 * sin(ang * 7.0 + 1.0) * sin(ang * 13.0 + 0.7) + 0.20 * sin(ang * 31.0) * sin(ang * 5.0);
-                float3 col = _Color.rgb * (0.9 * exp(-r * 17.0) + 0.085 * exp(-r * 4.6)) * (0.88 + rays * 0.2) + _Color.rgb * _Core * 30.0 * exp(-r * r * 2600.0) + _Color.rgb * _Streak * 0.4 * exp(-abs(p.y) * 190.0) * exp(-abs(p.x) * 3.4);
+                float glare = _Lamp > 0.5 ? (0.62 * exp(-r * 19.0) + 0.050 / (1.0 + 110.0 * r * r) * (1.0 - r * r) * (1.0 - r * r)) * (0.90 + rays * 0.16) : (0.9 * exp(-r * 17.0) + 0.085 * exp(-r * 4.6)) * (0.88 + rays * 0.2);
+                float3 col = _Color.rgb * glare + _Color.rgb * _Core * 30.0 * exp(-r * r * 2600.0) + _Color.rgb * _Streak * 0.4 * exp(-abs(p.y) * 190.0) * exp(-abs(p.x) * 3.4);
                 return float4(col * smoothstep(1.0, 0.7, r) * (_Lamp > 0.5 ? _CineLantern.w : 1.0), 0);
             }
             ENDHLSL

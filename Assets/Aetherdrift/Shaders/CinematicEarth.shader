@@ -86,7 +86,7 @@ Shader "Aetherdrift/Cinematic/Earth"
                 float green = saturate(1.0 - s.b * 1.55);
                 float3 soil = lerp(float3(0.030, 0.062, 0.020), float3(0.105, 0.115, 0.045), saturate(s.b * 1.8));
                 soil = lerp(soil, float3(0.46, 0.31, 0.165), smoothstep(0.42, 0.85, s.b + (fine.r - 0.5) * 0.2));
-                soil = lerp(soil, float3(0.20, 0.165, 0.13), smoothstep(0.35, 0.8, high) * 0.7) * (0.65 + 0.7 * fine.g);
+                soil = lerp(soil, float3(0.20, 0.165, 0.13), smoothstep(0.35, 0.8, high) * 0.7) * lerp(0.65 + 0.7 * fine.g, 0.80 + 0.16 * fine.g + 0.16 * grain.r + 0.12 * grain.g, smoothstep(0.35, 0.75, s.b));      // sand is even; only its dunes show
                 float3 sea = lerp(float3(0.006, 0.020, 0.048), float3(0.012, 0.075, 0.095), smoothstep(-0.30, 0.0, shore));
                 float3 albedo = lerp(sea, soil, land); float ice = lerp(smoothstep(0.50, 0.90, s.a + (fine.r - 0.5) * 0.45 + (grain.r - 0.5) * 0.35), smoothstep(0.86, 1.02, high + (grain.r - 0.5) * 0.35), near); albedo = lerp(albedo, 0.72, ice);
 
@@ -94,7 +94,7 @@ Shader "Aetherdrift/Cinematic/Earth"
                 float pall = smoothstep(20.0, 42.0, _CineBreak.x), streak = CineTri(TEXTURE2D_ARGS(_Rock, sampler_Rock), d * float3(0.55, 1.3, 0.55) + (fine.gbr - 0.5) * 0.05, d).r; albedo = lerp(albedo, float3(0.052, 0.044, 0.039) * (0.45 + 1.1 * fine.g), pall * (0.40 + 0.34 * smoothstep(0.25, 0.65, streak)));
 
                 // The rupture, read once.
-                Tear r; r.side = 1; r.dist = 1; r.age = -1; r.split = 1; r.splitAge = -1; r.q = 0; float3 dc = d; float under = 0.0, core = 0.0, ash = 0.0, part = 0.0, front = 0.0, scar = 0.0; float3 melt = 0.0;
+                Tear r; r.side = 1; r.dist = 1; r.age = -1; r.split = 1; r.splitAge = -1; r.q = 0; float3 dc = d; float under = 0.0, spill = 0.0, hot = 0.0, core = 0.0, ash = 0.0, part = 0.0, front = 0.0, scar = 0.0; float3 melt = 0.0;
                 [branch] if (_CineBreak.x > 0.0)
                 {
                     float3 bend = (fine.rgb - 0.5) * 0.011 + (grain.rgb - 0.5) * 0.0035; r = Rift(d); Tear w = Rift(normalize(d + bend));
@@ -102,10 +102,12 @@ Shader "Aetherdrift/Cinematic/Earth"
                     float cool = 1.0 / (1.0 + pow(max(0.0, r.age) / 8.5, 2.0));
                     // Light first, seen only through cloud; then the ground itself.
                     float reach = smoothstep(0.0, 3.0, r.age), reachS = smoothstep(0.0, 3.0, r.splitAge) * 0.5; float uneven = 0.22 + 1.5 * smoothstep(0.35, 0.75, along);
-                    under = (exp(-r.dist / 0.010) * 0.9 + exp(-r.dist / 0.032) * 0.22) * reach * uneven + (exp(-r.split / 0.007) * 0.5 + exp(-r.split / 0.020) * 0.10) * reachS * uneven;
-                    float wide = (0.0006 + 0.0062 * pow(saturate(along * 0.75 + beat * 0.45), 2.6)) * smoothstep(0.4, 5.5, r.age), wideS = 0.0021 * pow(saturate(along * 0.6 + beat * 0.5), 2.0) * smoothstep(0.6, 5.0, r.splitAge);
+                    under = (exp(-r.dist / 0.010) * 0.9 + exp(-r.dist / 0.032) * 0.22) * reach * uneven + (exp(-r.split / 0.008) * 0.8 + exp(-r.split / 0.024) * 0.20) * reachS * uneven;
+                    spill = exp(-r.dist / 0.085) * reach * (0.45 + 0.55 * along) + exp(-r.split / 0.055) * reachS * 0.7 * (0.45 + 0.55 * along);
+                    float pinch = SAMPLE_TEXTURE2D_LOD(_Rock, sampler_Rock, r.q * 3.3 + 0.61, 0).r, gape = pow(saturate(along * 0.75 + beat * 0.45), 2.6) * smoothstep(0.36, 0.62, pinch); float wide = (0.00045 + 0.0060 * gape) * smoothstep(0.4, 5.5, r.age), wideS = (0.0004 + 0.0036 * gape) * smoothstep(0.6, 5.0, r.splitAge);
                     float px = max(fwidth(r.dist), 1e-5); float c1 = smoothstep(wide + px * 0.7, max(0.0, wide * 0.45 - px * 0.7), dm) * saturate(wide / px * 1.4), c2 = smoothstep(wideS + px * 0.7, max(0.0, wideS * 0.4 - px * 0.7), ds) * saturate(wideS / px * 1.4);
-                    core = max(c1, c2 * 0.7); melt = CineHeat(saturate(0.28 + grain.g * 0.55 + (beat - 0.5) * 0.5 + 0.25 * cool)) * lerp(0.22, 1.0, cool);
+                    core = max(c1, c2 * 0.85); hot = max(smoothstep(0.0016, 0.0050, wide) * smoothstep(wide * 0.95, wide * 0.25, dm), 0.75 * smoothstep(0.0016, 0.0040, wideS) * smoothstep(wideS * 0.95, wideS * 0.25, ds)); melt = CineHeat(saturate(0.13 + grain.g * 0.17 + hot * (0.36 + 0.66 * grain.g) * (0.6 + 0.4 * cool))) * lerp(0.35, 1.0, cool); melt += float3(3.2, 3.0, 1.9) * smoothstep(0.34, 0.80, hot * (0.55 + 0.75 * grain.g)) * cool;      // white-gold, and only down the middle of the widest parts
+                   
                     scar = smoothstep(wide * 3.2 + 0.0035, wide * 0.8, dm) * reach;
                     // Ash creeps outward from the line, under the cloud.
                     float far = (0.004 + 0.021 * pow(max(0.0, r.age - 1.0), 0.95)) * (0.45 + 1.1 * fine.r) + 0.012 * max(0.0, r.age - 2.0) * grain.r; ash = smoothstep(far, far * 0.25, r.dist) * smoothstep(1.0, 4.5, r.age);
@@ -135,7 +137,7 @@ Shader "Aetherdrift/Cinematic/Earth"
                 albedo = lerp(albedo, float3(0.050, 0.044, 0.040) * (0.55 + 0.9 * fine.g), saturate(ash * 0.92 + scar)); land = lerp(land, 1.0, saturate(ash + scar));
                 float3 col = albedo * sun * saturate(dot(Nr, L) * 1.15 + 0.08) * (1.0 - 0.72 * sh * (1.0 - cloud));
                 float3 H = normalize(L + V); float nh = saturate(dot(N, H)); float rough = 0.25 + fine.r * 0.12; float a2 = rough * rough; a2 *= a2; float dn = nh * nh * (a2 - 1.0) + 1.0; float fres = 0.02 + 0.98 * pow(1.0 - saturate(dot(V, H)), 5.0);
-                col += (1.0 - land) * (1.0 - cloud) * (1.0 - ice) * (1.0 - 0.6 * sh) * sun * min(a2 / (3.14159 * dn * dn) * fres * saturate(nl) * 0.9, 0.05) * (1.0 - pall);
+                float glint = a2 / (3.14159 * dn * dn) * fres * saturate(nl) * 0.75 * (0.55 + 0.9 * grain.r); col += (1.0 - land) * (1.0 - cloud) * (1.0 - ice) * (1.0 - 0.6 * sh) * sun * glint / (1.0 + glint * 16.0) * (1.0 - pall);      // it rolls off, so the brightest water has no flat top
                 float dark = smoothstep(0.05, -0.16, nl);
                 float3 moon = float3(0.35, 0.55, 1.0) * _CineCity.z * (0.45 + 0.55 * saturate(dot(N, _CineFill.xyz) + 0.3));
                 col += moon * dark * lerp(0.005, 0.060 + 0.050 * fine.g + 0.08 * ice, land) * (1.0 - 0.5 * ash);
@@ -153,25 +155,27 @@ Shader "Aetherdrift/Cinematic/Earth"
                 }
                 float4 tone = SAMPLE_TEXTURE2D_LOD(_Grid, sampler_Grid, uv + (grain.rg - 0.5) * 0.004, 0); float tint = saturate(tone.a + (grain.b - 0.4) * 0.22);
                 float3 lampColor = tint < 0.45 ? lerp(float3(1.0, 0.42, 0.10), float3(1.0, 0.66, 0.32), tint / 0.45) : lerp(float3(1.0, 0.66, 0.32), float3(0.72, 0.86, 1.0), saturate((tint - 0.45) / 0.45));
-                lampColor = lerp(lampColor, float3(1.0, 0.90, 0.74), smoothstep(0.45, 1.0, lamp) * 0.75);
+                lampColor = lerp(lampColor, float3(1.0, 0.90, 0.74), smoothstep(0.10, 0.45, lamp) * 0.75);
                 lamp *= 0.38 + 1.0 * smoothstep(0.30, 0.75, grain.r);      // no two towns burn alike
                 float veil = 1.0 - 0.90 * smoothstep(0.08, 0.75, cloud);
                 float halo = SAMPLE_TEXTURE2D_GRAD(_Grid, sampler_Grid, uv, dx, dy).g; halo *= halo; float haloOn = smoothstep(-0.01, 0.03, left);
-                float limb = lerp(0.55, 1.0, saturate(dot(N, V) * 2.2));
-                col += dark * _CineCity.y * limb * (lampColor * (lamp * 1.6 + lamp * lamp * lamp * 5.0) * veil * on + float3(1.0, 0.52, 0.20) * halo * haloOn * (0.010 + 0.10 * cloud));
+                float limb = saturate(dot(N, V) * 1.9); limb = lerp(0.14, 1.0, limb * sqrt(limb));      // through more and more air
+                col += dark * _CineCity.y * limb * (lampColor * lamp * 21.0 * veil * on + float3(1.0, 0.52, 0.20) * halo * haloOn * (0.010 + 0.10 * cloud));
 
                 // The open line, seen between the clouds and dimmed by its own ash.
-                col *= 1.0 - 0.8 * saturate(scar * part); col += (melt * core * (1.0 - 0.62 * ash * (0.35 + fine.g)) + float3(1.0, 0.20, 0.03) * under * under * 0.35 * (1.0 - ash * 0.8)) * _CineBreak.z;
+                col *= 1.0 - 0.8 * saturate(scar * part); col += (melt * core * (1.0 - 0.62 * ash * (0.35 + fine.g)) + float3(1.0, 0.13, 0.016) * under * under * 0.35 * (1.0 - ash * 0.8)) * _CineBreak.z;
+                // Its light on what lies round it: a red sheen on the sea, a breath of it on the land.
+                col += float3(1.0, 0.17, 0.028) * spill * _CineBreak.z * (1.0 - ash * 0.7) * lerp(0.060 * (0.35 + 1.1 * grain.g * fine.r), 0.10 * dot(albedo, 0.33) + 0.004, land) * dark;
 
                 // Clouds over everything: shaped by the sun from the side, by the Moon at night, and lit from beneath by whatever is under them.
                 float shape = saturate(0.66 + (cloud - ahead) * 1.3 + (grain.g - 0.5) * 0.25);
-                float3 cc = sun * 0.78 * shape * saturate(nl * 1.05 + 0.13) + moon * dark * 0.30 * (0.35 + 0.95 * shape) + float3(1.0, 0.36, 0.085) * under * (0.35 + 0.65 * smoothstep(0.95, 0.35, cloud)) * 1.35 * _CineBreak.z * (1.0 - ash * 0.6);
+                float3 cc = sun * 0.78 * shape * saturate(nl * 1.05 + 0.13) + moon * dark * 0.30 * (0.35 + 0.95 * shape) + (float3(1.0, 0.24, 0.045) * under * (0.35 + 0.65 * smoothstep(0.95, 0.35, cloud)) * 1.35 + float3(1.0, 0.17, 0.028) * spill * 0.20 * (0.25 + 0.75 * shape)) * _CineBreak.z * (1.0 - ash * 0.6);
                 cc *= lerp(1.0, float3(0.185, 0.155, 0.135), pall);
                 col = lerp(col, cc, saturate(cloud * 1.08));
 
                 // The Lantern lights whatever lies beneath it.
                 float3 toL = _CineLantern.xyz - P; float ld = dot(toL, toL);
-                col += (albedo + cloud * 0.5) * float3(0.80, 0.90, 1.10) * _CineLantern.w * _CineAmbient.w * saturate(dot(N, toL) / sqrt(ld)) * 14.0 / (ld + 20.0);
+                col += (albedo + cloud * 0.42 * (0.25 + 0.6 * shape * (0.4 + fine.g + 0.6 * grain.g))) * float3(0.80, 0.90, 1.10) * _CineLantern.w * _CineAmbient.w * saturate(dot(N, toL) / sqrt(ld)) * 14.0 / (ld + 20.0);
                 return col;
             }
 
@@ -200,7 +204,7 @@ Shader "Aetherdrift/Cinematic/Earth"
                     float3 n = normalize(N + ((r2.rgb - 0.5) * 0.9 + (r1.rgb - 0.5) * 0.7));
                     float lit = CineSunlit(q * (kind > 2.5 ? 1.0 : 1.004), 0.012) * (kind > 2.5 ? smoothstep(-0.02, 0.10, dot(up, _CineSun.xyz) + 0.10 * (1.0 - z)) : 1.0);
                     float3 warm = lerp(float3(1.0, 0.42, 0.16), 1.0, smoothstep(1.0, 1.10, length(q - _CineSun.xyz * dot(q, _CineSun.xyz))));
-                    col = rock * _CineSunColor.rgb * warm * saturate(dot(n, _CineSun.xyz)) * lit * 1.35;
+                    col = rock * _CineSunColor.rgb * warm * saturate(dot(n, _CineSun.xyz)) * lit * (kind > 2.5 ? 1.35 : 0.50);
                     float cool = 1.0 / (1.0 + pow(max(0.0, age) / 9.0, 2.0)); float threads = exp(-r1.b * 26.0) * (0.35 + r2.g) + exp(-r2.b * 16.0) * 0.18;
                     col += CineHeat(saturate(threads * smoothstep(0.45, 1.0, z) * 0.85)) * _CineBreak.z * lerp(0.10, 0.75, cool) * (kind > 2.5 ? 1.0 : 0.28);
                     col += rock * float3(3.2, 0.80, 0.14) * _CineBreak.z * cool * z * (kind > 2.5 ? 0.5 : 0.35) + rock * _CineAmbient.rgb;

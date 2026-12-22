@@ -1,0 +1,67 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using Aetherdrift.Core;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+
+namespace Aetherdrift.Cinematic
+{
+    /// <summary>
+    /// Checks a player build:  Aetherdrift -ending ghost FOLDER   plays the film in real time, logs frame times, quits.
+    /// Extras: -endingat 3,12.5,40 (pictures at these seconds); -endingfrom SECONDS; -endingskip press|hold; -endingfacts answered,names_read,mesh_guild,betrayed_choir (the story's own flag names).
+    /// Nothing is read from or written to the player's saves.
+    /// </summary>
+    public sealed class EndingCapture : MonoBehaviour
+    {
+        static string[] Args => Environment.GetCommandLineArgs();
+        static string Arg(string name, string otherwise, int step = 1) { var a = Args; int i = Array.IndexOf(a, name); return i >= 0 && i + step < a.Length ? a[i + step] : otherwise; }
+        public static bool Wanted => Array.IndexOf(Args, "-ending") >= 0 && Array.IndexOf(Args, "-smoke") < 0;     // a whole playthrough names its ending the same way
+        static float Number(string s) => float.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture);
+
+        string folder; bool finished; EndingId ending;
+        public static void Begin() { var g = new GameObject("Ending check"); DontDestroyOnLoad(g); g.AddComponent<EndingCapture>(); }
+
+        void Awake()
+        {
+            ending = (EndingId)Enum.Parse(typeof(EndingId), Arg("-ending", "ghost"), true); folder = Arg("-ending", "Ending", 2); Directory.CreateDirectory(folder); Application.runInBackground = true;
+            var flags = new HashSet<string>(Arg("-endingfacts", "answered,names_read,mesh_guild,mesh_cinder,mesh_choir,betrayed_guild,dark_deck_signals,dark_deck_workshops,dark_deck_reactor,dark_deck_fore_ward").Split(',')); EndingPlayer.StartAt = Number(Arg("-endingfrom", "0")); EndingPlayer.Missing = Arg("-endingmiss", "");
+            if (Screen.height > Screen.width) HudController.SafeAreaOverride = new Rect(0, Screen.height * 34f / 932f, Screen.width, Screen.height * (932f - 59f - 34f) / 932f);
+            bool found = EndingFilm.Play(ending, EndingFacts.From(flags.Contains), () => { Debug.Log($"ENDING done called, skipped {EndingFilm.Skipped}, heard {string.Join(" ", EndingFilm.Heard)}"); finished = true; });
+            Debug.Log($"ENDING {ending} found {found}, {Screen.width}x{Screen.height}, quality {QualitySettings.names[QualitySettings.GetQualityLevel()]}");
+        }
+
+        static readonly float[] Hush = { 40.5f, 46.4f, 49.4f, 52f };
+        IEnumerator Start()
+        {
+            EndingPlayer player = null; while (player == null || !player.Running) { player = FindAnyObjectByType<EndingPlayer>(); yield return null; }
+            var at = new Queue<float>(Arg("-endingat", "").Split(',').Where(x => x != "").Select(Number).OrderBy(x => x)); string skip = Arg("-endingskip", ""); if (skip != "") StartCoroutine(Skip(player, skip));
+            var fine = new List<string>(); var frames = new List<float>(16000); var slow = new List<string>(); float began = Time.realtimeSinceStartup, first = player.Now, drift = 0; int ignore = 3; var heard = new float[200]; var wave = new float[2048];
+            while (!finished)
+            {
+                if (player != null && at.Count > 0 && player.Now >= at.Peek())
+                {
+                    float t = at.Dequeue(); yield return new WaitForEndOfFrame(); var shot = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(folder, $"t{t.ToString("000.0#", CultureInfo.InvariantCulture)}.png"), shot.EncodeToPNG()); Destroy(shot); ignore = 4;
+                }
+                yield return null; if (player == null) continue; AudioListener.GetOutputData(wave, 0); float peak = 0; foreach (float v in wave) peak = Mathf.Max(peak, Mathf.Abs(v)); heard[(int)player.Now] = Mathf.Max(heard[(int)player.Now], peak); if (Hush.Any(c => player.Now > c - .1f && player.Now < c + .5f)) fine.Add($"{player.Now:F3}:{peak:F4}");
+                if (ignore > 0) { ignore--; continue; } float ms = Time.unscaledDeltaTime * 1000; frames.Add(ms); if (player.Now > first + 1) drift = Mathf.Max(drift, Mathf.Abs(player.Drift)); if (ms > 25) slow.Add($"{player.Now:F1}:{ms:F0}");
+            }
+            Debug.Log("ENDING loudest sample round the cuts, by frame: " + string.Join(" ", fine)); Debug.Log("ENDING loudest sample by second: " + string.Join(" ", heard.Take(82).Select((v, i) => $"{i}:{v:F4}")));
+            float film = player != null ? player.Now - first : 0; frames.Sort(); int n = frames.Count;
+            if (n > 0) Debug.Log($"ENDING frame ms median {frames[n / 2]:F2} p99 {frames[(int)(n * .99f)]:F2} max {frames[n - 1]:F1} over {n} frames; {slow.Count} over 25 ms: {string.Join(" ", slow.Take(40))}");
+            Debug.Log($"ENDING clock: film {film:F2} s, wall {Time.realtimeSinceStartup - began:F2} s, worst distance from score {drift * 1000:F0} ms"); Debug.Log("ENDING done"); Application.Quit();
+        }
+
+        IEnumerator Skip(EndingPlayer player, string how)
+        {
+            var k = InputSystem.AddDevice<Keyboard>(); yield return new WaitForSecondsRealtime(Number(Arg("-endingskipat", "3"))); void Send(bool down) => InputSystem.QueueStateEvent(k, down ? new KeyboardState(Key.Space) : new KeyboardState());
+            Send(true); yield return new WaitForSecondsRealtime(how == "hold" ? 1.2f : .1f); Send(false); yield return new WaitForSecondsRealtime(.6f);
+            if (how != "hold") { Debug.Log($"ENDING first press: shown {player.SkipShown}, leaving {player.Leaving}"); Send(true); yield return new WaitForSecondsRealtime(.1f); Send(false); }
+        }
+    }
+}

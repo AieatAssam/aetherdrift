@@ -38,9 +38,10 @@ namespace Aetherdrift.Cinematic
         void Awake()
         {
             var args = Environment.GetCommandLineArgs();
+            if (EndingCapture.Wanted) { enabled = false; Director.enabled = false; Director.Main.enabled = false; EndingCapture.Begin(); return; }
             Captured = Array.IndexOf(args, "-prologue") >= 0;
             Application.targetFrameRate = 120;
-            if (!Captured && (Array.IndexOf(args, "-smoke") >= 0 || SaveStore.Load() != null)) { enabled = false; Director.enabled = false; Director.Main.enabled = false; SceneManager.LoadScene(GameScene); return; }
+            if (!Captured && (Array.IndexOf(args, "-smoke") >= 0 && Array.IndexOf(args, "-intro") < 0 || SaveStore.Load() != null)) { enabled = false; Director.enabled = false; Director.Main.enabled = false; SceneManager.LoadScene(GameScene); return; }
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             // The film moves slowly under grain; steady frames matter more here than the last pixel.
             var urp = UniversalRenderPipeline.asset;
@@ -143,7 +144,7 @@ namespace Aetherdrift.Cinematic
             }
         }
 
-        static List<string> Sentences(string text, out List<float> weight, out List<int> first)
+        public static List<string> Sentences(string text, out List<float> weight, out List<int> first)
         {
             var o = new List<string>(); weight = new List<float>(); first = new List<int>(); int from = 0, ended = 0; bool rest = false;
             for (int i = 0; i < text.Length; i++)
@@ -197,7 +198,7 @@ namespace Aetherdrift.Cinematic
             words.style.left = side; words.style.right = side;
             if (tall) { words.style.top = h * (1 - b) + unit * .7f; words.style.bottom = StyleKeyword.Auto; }
             else { words.style.top = StyleKeyword.Auto; words.style.bottom = Mathf.Max(under + unit * .4f, h * b * .5f - unit * .75f); }
-            subtitle.style.fontSize = unit; title.style.fontSize = unit * titleSize; chapter.style.fontSize = unit * (tall ? 1.1f : 1.25f); chapter.style.marginTop = unit * .9f;
+            subtitle.style.fontSize = unit; title.style.fontSize = unit * titleSize; chapter.style.fontSize = unit * (tall ? 1.1f : 1.25f); chapter.style.marginTop = unit * .9f; title.parent.style.bottom = h * (tall ? .36f : .34f);      // the name stands in the empty sky over the ship
             skip.style.fontSize = unit * .85f; skip.style.right = right + unit * 1.4f; skip.style.top = (h - safe.yMax) + unit * 1.1f;
         }
 

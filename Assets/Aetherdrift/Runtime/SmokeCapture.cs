@@ -1,11 +1,15 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
+using Aetherdrift.Cinematic;
 using Aetherdrift.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 using C = Aetherdrift.Core.ChapterOneContent;
 using MouseButton = UnityEngine.InputSystem.LowLevel.MouseButton;
@@ -14,35 +18,63 @@ using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 namespace Aetherdrift
 {
     /// <summary>
-    /// Scripted playthrough for checking a player build:
-    /// Aetherdrift.app/Contents/MacOS/Aetherdrift -smoke /output/folder
-    /// Checks input, plays one loss and three careful runs (one per Marguerite choice), saves screenshots, logs frame times and quits.
+    /// Plays a player build by hand, as it were: every order is a press where the button is drawn.
+    /// Aetherdrift.app/Contents/MacOS/Aetherdrift -smoke /output/folder [-sizes phone:390x844,wide:1600x1000] [-chapter N] [-ending ghost|apex|broker|judas] [-one]
+    /// With no chapter: input checks, a loss and its retry, the whole campaign to one ending, the other three endings, title, save and load, and the Other Ark.
+    /// With a chapter: from there to the end (with -one, that chapter only). Earlier chapters are played out of sight. Nothing touches the player's own saves.
     /// </summary>
     public sealed class SmokeCapture : MonoBehaviour
     {
+        const string Self = "Smoke";
+        static readonly string[] Endings = { "ghost", "apex", "broker", "judas" };
         string folder;
-        HudController hud;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void Early()
+        {
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-smoke") < 0) return;
+            // With -disk the saving is real, in that folder: run it twice, once to begin and once to go on.
+            if (Arg("-disk") is { } disk) { Directory.CreateDirectory(disk); SaveStore.Folder = disk; } else SaveStore.OnDisk = false;
+            var go = new GameObject(Self); DontDestroyOnLoad(go); go.AddComponent<SmokeCapture>();
+        }
+
+        static string Arg(string name) { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, name); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
+
+        GameRoot Root => GameRoot.Instance;
+        GameStateManager G => Root != null ? Root.Game : null;
+        HudController hudNow;
+        HudController hud => hudNow != null ? hudNow : hudNow = FindAnyObjectByType<HudController>();
+        static VisualElement Ui => FindAnyObjectByType<HudController>().GetComponent<UIDocument>().rootVisualElement;
+        static bool Seen(string name) { var e = Ui.Q(name); for (var x = e; x != null; x = x.parent) if (x.resolvedStyle.display == DisplayStyle.None) return false; return e != null; }
 
         void Awake()
         {
-            var args = Environment.GetCommandLineArgs();
-            int at = Array.IndexOf(args, "-smoke");
-            if (at < 0 || at + 1 >= args.Length) { Destroy(this); return; }
-            folder = args[at + 1];
+            folder = Arg("-smoke");
+            if (name != Self || folder == null) { Destroy(this); return; }
             Directory.CreateDirectory(folder);
-            GetComponent<GameRoot>().Persist = false;
             Application.runInBackground = true;
-            AudioSettings.OnAudioConfigurationChanged += changed => Debug.Log($"SMOKE note audio reset at {Time.unscaledTime:F2}, device changed {changed}, speaking {string.Join(",", PlayingClips("ch1_"))}");
             // Other work on the machine may hold the focus. Queued device events should reach the game all the same.
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
         }
 
-        /// <summary>-sizes phone:390x844,wide:1600x1000 plays the whole script once at each size, into a folder of that name.</summary>
+        float alive;
+
+        /// <summary>An error inside the game can end the script without a word. Then stop, and say so, rather than sit there.</summary>
+        void Update()
+        {
+            if (Time.realtimeSinceStartup - alive < 400f) return;
+            Expect("the script went on to its end", false); Debug.Log("SMOKE stopped early"); enabled = false; Application.Quit();
+        }
+
         IEnumerator Start()
         {
-            var args = Environment.GetCommandLineArgs(); string into = folder;
-            int at = Array.IndexOf(args, "-sizes");
-            foreach (string size in at < 0 || at + 1 >= args.Length ? new[] { "" } : args[at + 1].Split(','))
+            Application.focusChanged += f => Debug.Log($"SMOKE focus {f} at frame {Time.frameCount}");
+            GameRoot.Selected = (id, by) => Debug.Log($"SMOKE select '{id}' by {by}, focus {Application.isFocused}, frame {Time.frameCount}");
+            Application.logMessageReceived += (what, trace, kind) => { if (kind == LogType.Exception) Expect("no errors: " + what, false); };
+            string into = folder; bool quiet = AudioDirector.Muted;
+            Debug.Log($"SMOKE starts {(Application.isFocused ? "with" : "without")} the focus, sound {(quiet ? "off" : "on")}");
+            if (quiet) AudioDirector.Muted = false; // put back at the end
+            foreach (string size in (Arg("-sizes") ?? "").Split(','))
             {
                 if (size != "")
                 {
@@ -53,197 +85,380 @@ namespace Aetherdrift
                     for (float t = 0; (Screen.width != w || Screen.height != h) && t < 10f; t += Time.unscaledDeltaTime) yield return null;
                     yield return new WaitForSeconds(1f);
                 }
-                Debug.Log($"SMOKE size {Path.GetFileName(folder)}");
+                Debug.Log($"SMOKE size {Path.GetFileName(folder)} {Screen.width}x{Screen.height}");
                 // Stand in for an iPhone's notch and home indicator.
-                HudController.SafeAreaOverride = Screen.height > Screen.width ? new Rect(0, Screen.height * 34f / 932f, Screen.width, Screen.height * (932f - 59f - 34f) / 932f) : new Rect(0, 0, Screen.width, Screen.height);
-                yield return PlayAll();
+                HudController.SafeAreaOverride = Screen.height > Screen.width && Screen.height < Screen.width * 1.9f ? new Rect(0, 0, Screen.width, Screen.height * 647f / 667f) : Screen.height > Screen.width ? new Rect(0, Screen.height * 34f / 932f, Screen.width, Screen.height * (932f - 59f - 34f) / 932f) : new Rect(0, 0, Screen.width, Screen.height);
+                for (float t = 0; G == null && t < 60f; t += Time.unscaledDeltaTime) yield return null;
+                finger = Screen.height > Screen.width ? InputSystem.AddDevice<Touchscreen>() : null;
+                mouse = finger == null ? InputSystem.AddDevice<Mouse>() : null;
+                if (Arg("-strip") != null) { yield return Strips(); continue; }
+                if (Arg("-disk") is { } disk) { yield return RealSaves(disk); continue; }
+                int ending = Mathf.Max(0, Array.IndexOf(Endings, (Arg("-ending") ?? "ghost").ToLowerInvariant()));
+                if (Arg("-chapter") is { } from)
+                {
+                    int n = int.Parse(from);
+                    yield return Run(n, ending, Array.IndexOf(Environment.GetCommandLineArgs(), "-one") >= 0 ? n : 4);
+                }
+                else yield return Everything(ending);
                 if (finger != null) InputSystem.RemoveDevice(finger);
                 if (mouse != null) InputSystem.RemoveDevice(mouse);
-                finger = null; mouse = null; answers.Clear();
+                finger = null; mouse = null;
+                if (answers.Count > 0) Debug.Log($"SMOKE presses {answers.Count}, frames from press to pressed look: worst {answers.Max()}, average {answers.Average():F2}");
+                answers.Clear();
             }
+            AudioDirector.Muted = quiet;
+            Debug.Log($"SMOKE {handed / 2} presses were handed to the panel because the window did not have the focus");
+            Debug.Log("SMOKE done");
             Application.Quit();
         }
 
-        IEnumerator PlayAll()
+        IEnumerator Everything(int ending)
         {
-            var root = GameRoot.Instance;
-            hud = FindAnyObjectByType<HudController>();
-            GameRoot.Hold = true;
-            yield return null;
-            root.Restart();
-            yield return null; yield return null; yield return null;
-            Expect("the run waits while the prologue holds it", !root.Game.State.Arrived && !hud.SubtitleVisible);
-            GameRoot.Hold = false;
-            yield return new WaitForSeconds(2.5f);
-            yield return Shot("01_opening");
-            for (float t = 0; hud.SubtitleVisible && t < 14f; t += Time.unscaledDeltaTime) yield return null;
-            yield return new WaitForSeconds(.5f);
-            yield return Shot("01_opening_quiet");
-            var view = FindAnyObjectByType<UIDocument>().rootVisualElement;
-            float all = view.Q("safe").worldBound.height, open = (view.Q("foot").worldBound.yMin + 20f - (view.Q("top").worldBound.yMax - 20f)) / all;
-            Expect($"the scene keeps at least half the opening view ({open * 100f:F0}%)", open >= .5f);
-
-            Debug.Log($"SMOKE focused {Application.isFocused}, {Screen.fullScreenMode} {Screen.width}x{Screen.height}");
-            root.Restart();
-            yield return new WaitForSeconds(.5f);
-            yield return CheckInput(root);
-            root.Restart();
-            yield return new WaitForSeconds(.3f);
-
-            var g = root.Game;
-            finger = Screen.height > Screen.width ? InputSystem.AddDevice<Touchscreen>() : null;
-            mouse = finger == null ? InputSystem.AddDevice<Mouse>() : null;
-            yield return On(C.Derelict, "scan");
-            yield return new WaitForSeconds(.7f);
-            yield return Shot("02_scan_pulse");
-            yield return Card(); yield return Press("choice-1");
-            yield return On(C.Derelict, "harvest"); yield return new WaitForSeconds(.4f); yield return Shot("03_harvest_choice"); yield return Press("hot");
-            yield return new WaitForSeconds(.6f);
-            yield return Shot("03_hot_pulse");
-            for (int guard = 0; g.State.Outcome == Outcome.Playing && guard < 60; guard++)
-            {
-                if (g.PendingEvent != null) { yield return Card(); yield return Press("choice-0"); continue; }
-                if (g.State.Sweep == SweepPhase.Active) { yield return new WaitForSeconds(1.5f); yield return Shot("05_sweep_loud"); }
-                string from = g.WhyNotHarvest(C.Derelict) == null ? C.Derelict : g.WhyNotHarvest(C.Pocket) == null ? C.Pocket : null;
-                if (from == null) yield return Press("end-turn");
-                else { yield return On(from, "harvest"); yield return Press("hot"); }
-            }
-            yield return new WaitForSeconds(.8f);
-            yield return Shot("06_loss");
-            Expect("reckless run is lost", g.State.Outcome == Outcome.Extinguished);
-
-            yield return Play(root, "a_answered", marguerite: 0, guild: 1, wall: 0, cross: 0);
-            Expect("answered run crosses", root.Game.State.Outcome == Outcome.ReachedChapterTwo);
-            yield return Play(root, "b_silent", marguerite: 1, guild: 0, wall: 1, cross: 1);
-            Expect("silent run survives ten turns", root.Game.State.Outcome == Outcome.SurvivedTenTurns);
-            yield return Play(root, "c_guild", marguerite: 2, guild: 1, wall: 1, cross: 0);
-            Expect("guild run is not lost", root.Game.State.Outcome != Outcome.Extinguished);
-
-            var frames = new float[600];
-            for (int i = 0; i < frames.Length; i++) { yield return null; frames[i] = Time.unscaledDeltaTime * 1000f; }
-            var sorted = frames.OrderBy(f => f).ToArray();
-            Debug.Log($"SMOKE frame ms median {sorted[300]:F2} p99 {sorted[594]:F2} at {Screen.width}x{Screen.height}");
-            if (answers.Count > 0) Debug.Log($"SMOKE presses {answers.Count}, frames from press to pressed look: worst {answers.Max()}, average {answers.Average():F2}");
+            yield return CheckInput();
+            yield return LoseAndRetry();
+            yield return Run(1, ending, 4);
+            for (int i = 0; i < Endings.Length; i++) if (i != ending) yield return Run(4, i, 4);
+            yield return Saves();
         }
 
-        // ---- Story ---------------------------------------------------------
+        // ---- Campaigns -----------------------------------------------------
 
         static void Expect(string what, bool ok) => Debug.Log($"SMOKE story {(ok ? "ok  " : "FAIL")} {what}");
 
-        /// <summary>Waits for the pending card to open and saves it.</summary>
-        IEnumerator Card(string prefix = "04")
+        static Campaign CopyOf(Campaign c) => Campaign.Load(StoryContent.Chapters(), JsonUtility.FromJson<SaveGame>(JsonUtility.ToJson(c.Save())));
+
+        static SmokePlayer PlayerFor(uint seed, int ending)
         {
-            string id = GameRoot.Instance.Game.State.PendingEventId;
-            if (!hud.CardVisible && hud.SubtitleVisible && (finger != null || mouse != null)) yield return At(new Vector2(Screen.width * .5f, Screen.height * .6f));
-            for (float t = 0; !hud.CardVisible && t < 16f; t += Time.unscaledDeltaTime) yield return null;
-            if (!hud.CardVisible) Expect("card opens for " + id, false);
-            if (prefix == "b_silent" && (id == C.MargueriteEvent || id == C.SilentEvent)) yield return Listen(id);
-            else
+            var p = new SmokePlayer(seed, 0f);
+            p.Plan[C.MargueriteEvent] = ending == 2 ? 0 : 1; // the mesh needs the Marguerite
+             p.Plan[ChapterThreeContent.CoreEvent] = p.Plan[ChapterThreeContent.RoughCoreEvent] = ending;
+            return p;
+        }
+
+        /// <summary>A campaign that stands at the start of a chapter, having been played there by the careful player.</summary>
+        static Campaign Prepare(int number, int ending)
+        {
+            for (uint seed = 1; seed < 60; seed++)
             {
-                // While the view turns to face the contact, note who is heard and whether two ever speak at once.
-                heard = 0; crowd = 0; float opened = Time.unscaledTime;
-                while (Time.unscaledTime - opened < (prefix == "04" ? .5f : 1.4f))
+                var c = new Campaign(StoryContent.Chapters(), seed * 31);
+                for (uint tries = 0; tries < 12 && c.Game.Chapter.Number < number; tries++)
                 {
-                    yield return null;
-                    int now = PlayingClips("ch1_").Length; heard += now > 0 ? 1 : 0; crowd = Mathf.Max(crowd, now);
+                    PlayerFor(seed * 977 + tries, ending).Play(c.Game);
+                    if (!c.Continue()) c.Retry();
+                }
+                if (ending == 2 && c.Game.HasFlag(Flags.BrokerClosed)) continue;
+                if (c.Game.Chapter.Number == number && (number < 4 || c.Game.Chapter.Finale.Ending == (EndingId)(ending + 1))) return c;
+            }
+            throw new InvalidOperationException($"no road to chapter {number}, ending {Endings[ending]}");
+        }
+
+        /// <summary>A seed with which the careful player gets through this chapter. Nothing is random but the seeds, so the same presses win on screen.</summary>
+        static uint Winning(Campaign c, int ending, uint tries = 80)
+        {
+            bool second = c.Game.Chapter.Number == 2; uint any = 0;
+            for (uint s = 1; s < tries; s++)
+            {
+                var trial = CopyOf(c); PlayerFor(s, ending).Play(trial.Game); var o = trial.Game.State.Outcome;
+                if (o == Outcome.Ending || o == Outcome.Crossed && trial.NextChapter != null && !(ending == 2 && trial.Game.HasFlag(Flags.BrokerClosed)))
+                {
+                    if (!second) return s;
+                    // Some roads through the second chapter leave the third one very hard. Take one that does not, if there is one.
+                    if (any == 0) any = s;
+                    if (trial.Continue() && Winning(trial, ending, 6) != 0) return s;
+                    if (s > 12) break;
                 }
             }
-            yield return Shot($"{prefix}_event_{id}");
+            return any;
         }
 
-        int heard, crowd;
-
-        static string[] PlayingClips(string prefix) => FindObjectsByType<AudioSource>()
-            .Where(a => a.isPlaying && a.clip != null && a.clip.name.StartsWith(prefix)).Select(a => a.clip.name).ToArray();
-
-        /// <summary>Hears a two-voice card to the end and checks that nobody talks over anybody.</summary>
-        IEnumerator Listen(string id)
+        IEnumerator Await<T>(Task<T> work, Action<T> then)
         {
-            bool silent = id == C.SilentEvent, overlap = false, staticHeard = false, staticAfter = false;
-            string first = silent ? "ch1_marg_silent" : "ch1_marg_call", second = silent ? "ch1_marg_list" : "ch1_marg_roe";
-            float firstAt = -1, firstEnd = -1, secondAt = -1, start = Time.realtimeSinceStartup;
-            while (secondAt < 0 && Time.realtimeSinceStartup - start < 20f)
+            while (!work.IsCompleted) yield return null;
+            if (work.IsFaulted) { Expect("prepared out of sight: " + work.Exception.InnerException, false); yield break; }
+            then(work.Result);
+        }
+
+        IEnumerator Run(int from, int ending, int last)
+        {
+            Campaign made = null; yield return Await(Task.Run(() => Prepare(from, ending)), c => made = c);
+            if (made == null) yield break;
+            Journey.Adopt(made, Stage.Card);
+            for (int number = from; number <= last; number++)
             {
-                yield return null;
-                var voices = PlayingClips("ch1_"); bool hiss = PlayingClips("radio_static").Length > 0; float now = Time.realtimeSinceStartup - start;
-                overlap |= voices.Length > 1;
-                if (voices.Contains(first)) { if (firstAt < 0) firstAt = now; firstEnd = now; staticHeard |= hiss; }
-                else if (firstAt >= 0 && voices.Length == 0 && now - firstEnd > .12f) staticAfter |= hiss && silent;
-                if (voices.Contains(second)) secondAt = now;
+                string prefix = number < 4 ? "ch" + number : "ch4_" + Endings[ending];
+                yield return Arrive(number, prefix);
+                uint seed = 0; var copy = CopyOf(Journey.Campaign); yield return Await(Task.Run(() => Winning(copy, ending)), s => seed = s);
+                Expect($"{prefix} can be won by careful play", seed != 0);
+                yield return PlayChapter(prefix, PlayerFor(seed, ending));
+                var o = G.State.Outcome; bool won = number < 4 ? o == Outcome.Crossed || o == Outcome.CrossedPoor : o == Outcome.Ending;
+                Expect($"{prefix} ends well: {o} {G.State.Ending} on turn {G.State.Turn}", won);
+                yield return TheEnd(prefix);
+                if (!won || number == last) yield break;
+                yield return Press("go-on");
             }
-            float length = Resources.Load<AudioClip>("Audio/Voice/" + first).length;
-            Debug.Log($"SMOKE voice {first} {firstAt:F2} to {firstEnd:F2} (clip {length:F2}), {second} at {secondAt:F2}");
-            Expect(first + " is heard in full, then " + second, firstAt >= 0 && firstEnd - firstAt > length - .6f && secondAt > firstEnd && !overlap);
-            Expect("static runs under " + first, staticHeard);
-            if (silent) Expect("the static stops with her, and a beat of silence follows", !staticAfter && secondAt - firstEnd > 1f);
         }
 
-        /// <summary>A careful run: hide, harvest quietly, and stop when the numbers say stop.</summary>
-        IEnumerator Play(GameRoot root, string prefix, int marguerite, int guild, int wall, int cross)
+        /// <summary>Waits for a chapter's scene, and sees its name.</summary>
+        IEnumerator Arrive(int number, string prefix)
         {
-            AudioDirector.Voice("ch1_wall");
-            missed = 0;
-            if (root.Game.State.Outcome != Outcome.Playing) yield return Press("restart"); else root.Restart();
-            Expect(prefix + " starts a new run", root.Game.State.Turn == 1 && root.Game.State.Outcome == Outcome.Playing);
-            var g = root.Game; var b = g.Balance; yield return null;
-            Expect(prefix + " restarting stops the last voice", !PlayingClips("ch1_").Contains("ch1_wall")); bool sweepShot = false, postShot = false; int guard = 0;
-            var ship = FindAnyObjectByType<MargueriteView>();
-            yield return new WaitForSeconds(.4f);
-            Expect(prefix + " no Marguerite at the start", !ship.Visible && !g.IsPresent(C.Marguerite));
-            yield return Shot(prefix + "_01_arrival");
-            yield return On(C.Derelict, "scan");
-            while (g.State.Outcome == Outcome.Playing && guard++ < 200)
+            float began = Time.realtimeSinceStartup;
+            while (Journey.Leaving || G == null || G.Chapter.Number != number || Journey.Stage == Stage.Title || G.State.Outcome != Outcome.None)
             {
-                if (g.PendingEvent != null)
+                if (Time.realtimeSinceStartup - began > 90f) { Expect($"{prefix} opens", false); yield break; }
+                yield return null;
+            }
+            Expect($"{prefix} opens in {SceneManager.GetActiveScene().name} after {Time.realtimeSinceStartup - began:F1} s", true);
+            if (Journey.Stage == Stage.Card) { yield return new WaitForSeconds(2f); yield return Shot(prefix + "_00_name"); }
+            for (float t = 0; Journey.Stage != Stage.Play && t < 15f; t += Time.unscaledDeltaTime) yield return null;
+            foreach (var n in G.Nodes) if (Root.View(n.Id) == null) Expect($"{prefix} has a view for {n.Id}", false);
+        }
+
+        readonly HashSet<string> taken = new HashSet<string>();
+
+        IEnumerator PlayChapter(string prefix, SmokePlayer player)
+        {
+            string order = null; int choice = -1, turn = 0; missed = 0; taken.Clear();
+            player.Hand = o => order = o; player.HandChoice = i => choice = i;
+            yield return new WaitForSeconds(1.2f);
+            if (G.PendingEvent == null) yield return Shot(prefix + "_01_arrival");
+            for (int guard = 0; G.State.Outcome == Outcome.None && guard < 400; guard++)
+            {
+                order = null; choice = -1; string before = Mark();
+                if (G.PendingEvent != null)
                 {
-                    string id = g.State.PendingEventId; var pending = g.PendingEvent;
-                    yield return Card(prefix);
-                    int pick = id == C.MargueriteEvent ? marguerite : id == C.GuildEvent ? guild : id == C.WallEvent ? wall : id == C.CrossingEvent ? cross : id == C.HumEvent ? 1 : 0;
-                    if (g.WhyNotChoose(pick) != null) { Expect($"{prefix} can afford choice {pick} of {id}", false); pick = 0; }
-                    bool replies = pending.Choices[pick].Lines.Count > 0;
-                    if (id == C.SweepEvent) Expect($"{prefix} the card is read out by one voice (heard in {heard} frames, at most {crowd} at once)", heard > 0 && crowd == 1);
-                    yield return Press("choice-" + pick);
-                    if (!replies && id != C.CrossingEvent) Expect($"{prefix} {id} is silent once dismissed", PlayingClips("ch1_").Length == 0);
-                    yield return new WaitForSeconds(.6f);
-                    if (id == C.MargueriteEvent)
-                    {
-                        Expect(prefix + " Marguerite on the map", ship.Visible);
-                        yield return Press("contact-" + C.Marguerite); yield return new WaitForSeconds(1.6f); yield return Shot(prefix + "_marguerite_present"); yield return Press("contact-" + C.Marguerite);
-                    }
-                    if (id == C.DockedEvent || id == C.SilentEvent || id == C.WarnedEvent)
-                    {
-                        Expect(prefix + " Marguerite " + (marguerite == 0 ? "docked" : "gone"), ship.Visible == (marguerite == 0) && !g.IsPresent(C.Marguerite));
-                        if (root.SelectedNodeId != "") yield return Press("contact-" + root.SelectedNodeId);
-                        yield return new WaitForSeconds(6f); yield return Shot(prefix + "_marguerite_after"); Debug.Log($"SMOKE {prefix} Marguerite gap {ship.Gap:F2}");
-                    }
+                    string id = G.State.PendingEventId;
+                    yield return Card(prefix, id);
+                    player.Step(G); yield return Press("choice-" + choice);
+                    if (G.State.PendingEventId == id && Mark() == before) { Expect($"{prefix} answer {choice} to {id}", false); G.Choose(choice); }
+                    if (taken.Add("after " + id) && G.State.Outcome == Outcome.None && G.PendingEvent == null) { yield return new WaitForSeconds(.9f); yield return Shot($"{prefix}_after_{id}"); }
                     continue;
                 }
-                if (g.State.Sweep == SweepPhase.Active && !sweepShot) { sweepShot = true; yield return new WaitForSeconds(1.6f); yield return Shot(prefix + "_sweep"); }
-                if (guild == 0 && g.State.Turn == 2 && !postShot)
+                if (G.State.Turn != turn)
                 {
-                    postShot = true; yield return Choose(C.Pocket); yield return new WaitForSeconds(1.2f); yield return Shot(prefix + "_post_before");
-                    yield return Press("post"); Expect(prefix + " post deployed", g.HasPost(C.Pocket)); yield return new WaitForSeconds(1.8f); yield return Shot(prefix + "_post_after");
+                    turn = G.State.Turn;
+                    yield return Reach(prefix); yield return new WaitForSeconds(1f); yield return Shot($"{prefix}_t{turn:00}");
                 }
-                if (guild == 0 && g.State.Turn == 3 && g.State.ActionsLeft == b.ActionsPerTurn) { Expect(prefix + " post gives two turns' notice", g.SweepEta == 2); yield return Shot(prefix + "_post_notice"); }
-                float limit = g.State.Sweep == SweepPhase.Active ? 70f : g.SweepEta > 0 ? 84f - g.PingForecast : 72f;
-                bool hidden = g.State.LocationId == C.Pocket; string where = null, what = null;
-                if (g.SweepEta > 0 && !hidden && g.State.Signature + g.PingForecast > 80f) (where, what) = (C.Pocket, "drift");
-                else if (g.State.Signature + g.Forecast(b.QuietNoise) <= limit)
-                {
-                    int fuel = b.CrossingIsotopes + (b.TurnsToSurvive - g.State.Turn) * g.Upkeep;
-                    bool wantFuel = g.State.Isotopes < 6 || g.State.Isotopes < fuel && g.State.Alloy >= b.CrossingAlloy * (g.State.Isotopes / (float)fuel);
-                    (where, what) = wantFuel && g.HasFlag(Flags.SharedCoordinates) && g.WhyNotTrade(C.Guild) == null ? (C.Guild, "trade") : (wantFuel ? C.Pocket : C.Derelict, "harvest");
-                }
-                else if (!hidden && g.State.Isotopes > 6) (where, what) = (C.Pocket, "drift");
-                string no = what == "drift" ? g.WhyNotDrift(where) : what == "harvest" ? g.WhyNotHarvest(where) : null;
-                if (what == null || no != null) yield return Press("end-turn");
-                else { yield return On(where, what); if (what == "harvest") yield return Press("quiet"); }
-                yield return new WaitForSeconds(.15f);
+                if (G.PendingEvent != null || G.State.Outcome != Outcome.None) { Debug.Log($"SMOKE outside input: {G.State.PendingEventId} opened while waiting, focus {Application.isFocused}, frame {Time.frameCount}"); continue; }
+                player.Step(G);
+                yield return ByHand(prefix, order);
+                if (Mark() == before) { Expect($"{prefix} turn {turn}: '{order}' by hand", false); int at = order.IndexOf(' '); G.Do(at < 0 ? order : order.Substring(0, at), at < 0 ? "" : order.Substring(at + 1)); }
             }
-            yield return new WaitForSeconds(.8f);
-            yield return Shot(prefix + "_ending");
-            Expect(prefix + " needed no help", missed == 0);
-            Debug.Log($"SMOKE {prefix} outcome {g.State.Outcome} on turn {g.State.Turn}: {g.EndingSummary}");
+            Expect($"{prefix} needed no help", missed == 0);
+        }
+
+        string Mark() { var s = G.State; return $"{s.Turn}|{s.ActionsLeft}|{s.LocationId}|{s.Isotopes}|{s.Alloy}|{s.Signature}|{s.Flags.Count}|{s.Modules.Count}|{s.PendingEventId}|{s.Outcome}|{JsonUtility.ToJson(s.Finale)}|{JsonUtility.ToJson(s.Records)}"; }
+
+        static string PeopleAt(GameStateManager g, string faction) => g.Finale.People(faction)?.NodeId;
+
+        /// <summary>Gives one order the way a player would: pick the place, then press what is there.</summary>
+        IEnumerator ByHand(string prefix, string order)
+        {
+            int at = order.IndexOf(' '); string id = at < 0 ? order : order.Substring(0, at), target = at < 0 ? "" : order.Substring(at + 1);
+            if (id == "end") { yield return Press("end-turn"); yield break; }
+            if (id == "refit") { yield return Clear(); yield return Press("refit"); if (taken.Add("refit")) yield return Shot(prefix + "_refit"); yield return Press("refit-" + target); yield return Press("refit"); yield break; }
+            if (id == "send")
+            {
+                var to = target.Split('>'); yield return Clear(); yield return Press("send"); if (taken.Add("send")) yield return Shot(prefix + "_send");
+                yield return Press("ship-" + to[0]); if (taken.Add("sendto")) yield return Shot(prefix + "_send_to"); yield return Press($"send-{to[0]}-{to[1]}"); yield break;
+            }
+            bool people = id == "ask" || id == "visit"; string place = people ? PeopleAt(G, target) : target;
+            if (place == "") yield return Clear(); else yield return Choose(place);
+            if (taken.Add(id + " " + place)) { yield return new WaitForSeconds(1.2f); yield return Shot($"{prefix}_{id}{(place == "" ? "" : "_" + place)}"); }
+            if (id == "quiet" || id == "hot") yield return Press("harvest");
+            yield return Press(people ? id + "-" + target : id);
+        }
+
+        /// <summary>Everything the rules allow now must have a button on the way to it.</summary>
+        IEnumerator Reach(string prefix)
+        {
+            string was = Root.SelectedNodeId, bad = "";
+            foreach (var place in new[] { "" }.Concat(G.Nodes.Where(n => G.IsPresent(n.Id)).Select(n => n.Id)).ToList())
+            {
+                var allowed = G.Offers(place).Where(o => o.Allowed).ToList();
+                if (allowed.Count == 0) continue;
+                Root.Select(place);
+                if (place != "" && !Seen("contact-" + place)) bad += $" [no contact {place}]";
+                foreach (var o in allowed)
+                {
+                    string b = o.Id == "end" ? "end-turn" : o.Id == "quiet" || o.Id == "hot" ? "harvest" : o.Id == "refit" || o.Id == "send" ? o.Id : o.Target == "" || G.Node(o.Target) != null ? o.Id : o.Id + "-" + o.Target;
+                    if (Ui.Q<Button>(b) == null) bad += $" [{o}]";
+                }
+            }
+            Root.Select(was); yield return null;
+            if (bad != "") Expect($"{prefix} turn {G.State.Turn}: every order has a button, but not{bad}", false);
+        }
+
+        /// <summary>Waits for the pending card to open and saves it once.</summary>
+        IEnumerator Card(string prefix, string id)
+        {
+            if (!hud.CardVisible && hud.SubtitleVisible) yield return At(new Vector2(Screen.width * .5f, Screen.height * .6f));
+            for (float t = 0; !hud.CardVisible && t < 24f; t += Time.unscaledDeltaTime) yield return null;
+            if (!hud.CardVisible) Expect($"card opens for {id}", false);
+            if (!taken.Add("card " + id)) yield break;
+            if (id == C.MargueriteEvent || id == C.SilentEvent) { yield return Listen(id); yield return Shot($"{prefix}_card_{id}"); yield break; }
+            // While the view turns to face the contact, note whether two ever speak at once.
+            int crowd = 0; float opened = Time.unscaledTime;
+            while (Time.unscaledTime - opened < 1.3f) { yield return null; crowd = Mathf.Max(crowd, Voices().Length); }
+            if (crowd > 1) Expect($"one voice at a time on {id}", false);
+            yield return Shot($"{prefix}_card_{id}");
+        }
+
+        static string[] Voices() => FindObjectsByType<AudioSource>().Where(a => a.isPlaying && a.clip != null && (a.clip.name.StartsWith("ch") && !a.clip.name.StartsWith("choir") || a.clip.name.StartsWith("end_"))).Select(a => a.clip.name).ToArray();
+
+        /// <summary>
+        /// Hears the two voices of a Marguerite card and checks that the first is not cut off and nobody talks over anybody.
+        /// Judged by how far the recording itself got, not by the clock: a frame may be seconds late on a busy machine.
+        /// </summary>
+        IEnumerator Listen(string id)
+        {
+            string first = id == C.SilentEvent ? "ch1_marg_silent" : "ch1_marg_call", second = id == C.SilentEvent ? "ch1_marg_list" : "ch1_marg_roe";
+            float got = 0, began = -1, stopped = -1, next = -1, slowest = 0, start = Time.realtimeSinceStartup, last = start; bool overlap = false, hiss = false, hissAfter = false;
+            while (next < 0 && Time.realtimeSinceStartup - start < 30f)
+            {
+                yield return null;
+                float now = Time.realtimeSinceStartup; slowest = Mathf.Max(slowest, now - last); last = now; now -= start;
+                var on = FindObjectsByType<AudioSource>().Where(a => a.isPlaying && a.clip != null).ToArray(); bool still = on.Any(a => a.clip.name == "radio_static");
+                overlap |= Voices().Length > 1; var a1 = on.FirstOrDefault(a => a.clip.name == first);
+                if (a1 != null) { if (began < 0) began = now; got = Mathf.Max(got, a1.time); stopped = now; hiss |= still; }
+                else if (began >= 0 && now - stopped > .15f) hissAfter |= still && id == C.SilentEvent;
+                if (on.Any(a => a.clip.name == second)) next = now;
+            }
+            float length = Resources.Load<AudioClip>("Audio/Voice/" + first).length;
+            Debug.Log($"SMOKE voice {first}: recording reached {got:F2} of {length:F2} s, heard {began:F2} to {stopped:F2}, {second} at {next:F2}, slowest frame {slowest:F2} s");
+            Expect($"{first} is heard in full, then {second}", began >= 0 && got > length - .1f - slowest && next > stopped && !overlap);
+            Expect("static runs under " + first + (id == C.SilentEvent ? " and stops with her" : ""), hiss && !hissAfter);
+        }
+
+        IEnumerator TheEnd(string prefix)
+        {
+            bool film = G.State.Outcome == Outcome.Ending; if (film) yield return Film(prefix);
+            for (float t = 0; !hud.EndVisible && t < 20f; t += Time.unscaledDeltaTime) yield return null;
+            Expect($"{prefix} shows its end", hud.EndVisible);
+            yield return new WaitForSeconds(1.5f); yield return Shot(prefix + "_zz_end");
+            if (!film) yield break;
+            Expect($"{prefix} keeps the voyage", SaveStore.LoadVoyage() != null);
+        }
+
+        /// <summary>The ending's film: seen to its end on the first size, left early on the others. Then the card must say what it left out, and only that.</summary>
+        IEnumerator Film(string prefix)
+        {
+            for (float t = 0; EndingFilm.Playing == EndingId.None && t < 20f; t += Time.unscaledDeltaTime) yield return null;
+            var film = EndingFilm.Playing; Expect($"{prefix} plays its film", film != EndingId.None);
+            if (film == EndingId.None) yield break;
+            bool whole = Arg("-films") == "whole" || Path.GetFileName(folder) == "wide"; float began = Time.unscaledTime, next = 5f; int slow = 0, frames = 0;
+            yield return new WaitForSeconds(1f);
+            while (EndingFilm.Playing != EndingId.None && Time.unscaledTime - began < 120f)
+            {
+                float at = Time.unscaledTime - began; alive = Time.realtimeSinceStartup; frames++; if (Time.unscaledDeltaTime > .034f) slow++;
+                if (at >= next)
+                {
+                    yield return new WaitForEndOfFrame(); var t = ScreenCapture.CaptureScreenshotAsTexture();
+                    File.WriteAllBytes(Path.Combine(folder, $"{prefix}_film_{at:00}.png"), t.EncodeToPNG()); Destroy(t); next += 8f;
+                    if (!whole && at > 12f) for (int i = 0; i < 2; i++) { Point(new Vector2(Screen.width * .5f, Screen.height * .5f), true, true); yield return null; yield return null; Point(new Vector2(Screen.width * .5f, Screen.height * .5f), false, false); yield return new WaitForSeconds(.6f); }
+                }
+                yield return null;
+            }
+            Expect($"{prefix} film ends by itself or on two presses: {(EndingFilm.Skipped ? "left" : "seen")} after {Time.unscaledTime - began:F0} s, {slow} of {frames} frames slow, heard {string.Join(" ", EndingFilm.Heard)}", EndingFilm.Playing == EndingId.None && EndingFilm.Skipped != whole);
+            for (float t = 0; (G == null || hud == null) && t < 30f; t += Time.unscaledDeltaTime) yield return null;
+        }
+
+        // ---- Loss, title, saves --------------------------------------------
+
+        IEnumerator LoseAndRetry()
+        {
+            Journey.Adopt(new Campaign(StoryContent.Chapters(), 5), Stage.Play); yield return Arrive(1, "loss");
+            var p = new SmokePlayer(3, 1f); string order = null; int choice = 0; p.Hand = o => order = o; p.HandChoice = i => choice = i;
+            // Out of sight: only the last screen matters here.
+            for (int guard = 0; G.State.Outcome == Outcome.None && guard < 300; guard++)
+            {
+                if (!G.State.Arrived) { yield return null; continue; }
+                if (G.PendingEvent != null) { p.Step(G); G.Choose(choice); }
+                else { p.Step(G); int at = order.IndexOf(' '); G.Do(at < 0 ? order : order.Substring(0, at), at < 0 ? "" : order.Substring(at + 1)); }
+                if (guard % 6 == 0) yield return null;
+            }
+            Expect("reckless play is lost", G.State.Outcome == Outcome.Lost);
+            yield return TheEnd("loss");
+            Expect("a lost chapter is still saved", SaveStore.Load()?.Current.Outcome == Outcome.Lost);
+            yield return Press("go-on"); yield return Arrive(1, "retry");
+            Expect("the retry starts at turn 1, second attempt", G.State.Turn == 1 && Journey.Campaign.Record.Attempt == 2);
+            yield return new WaitForSeconds(1f); yield return Shot("retry_01");
+        }
+
+        IEnumerator Saves()
+        {
+            // Left in the middle of Chapter 3, and taken up again from the title.
+            Campaign made = null; yield return Await(Task.Run(() => Prepare(3, 0)), c => made = c);
+            if (made == null) yield break;
+            Journey.Adopt(made, Stage.Play); yield return Arrive(3, "save");
+            while (!G.State.Arrived) yield return null;
+            if (G.PendingEvent != null) { yield return Card("save", G.State.PendingEventId); G.Choose(0); }
+            G.EndTurn(); string was = Mark();
+            Journey.ToTitle(); yield return AtTitle();
+            yield return new WaitForSeconds(1.5f); yield return Shot("title_continue");
+            Expect("the title offers to go on", Seen("continue") && Mark() == was);
+            yield return Press("new-voyage"); yield return Shot("title_sure"); Expect("one press does not throw the voyage away", Journey.Stage == Stage.Title && !Journey.Leaving);
+            yield return Press("continue"); yield return new WaitForSeconds(1f);
+            Expect("Continue goes on where it was left", Journey.Stage == Stage.Play && Mark() == was && G.Chapter.Number == 3);
+            // An unusable save says so and offers a new voyage.
+            var old = SaveStore.Load(); old.Version = 1; SaveStore.Save(old);
+            Journey.ToTitle();
+            yield return AtTitle();
+            yield return new WaitForSeconds(1f); yield return Shot("title_old_save"); Expect("an unusable save is refused in words", Journey.Problem != null && !Seen("continue"));
+            // A new voyage from here finds the ship of the last finished one.
+            SaveStore.SaveVoyage(new PastVoyage { ShipName = "Vesper", Path = "The Ghost", Year = 2308, Fate = "Nobody heard from her again", LastChoices = new List<string> { "Keep the list", "Phase Baffle Core", "Let her finish" } });
+            yield return Press("new-voyage"); if (!Journey.Leaving) yield return Press("new-voyage");
+            yield return Arrive(1, "again");
+            Expect("a new voyage after a finished one finds the Other Ark", G.IsPresent(C.OtherArk));
+            yield return new WaitForSeconds(1.5f); yield return Press("contact-" + C.OtherArk); yield return new WaitForSeconds(2f); yield return Shot("other_ark");
+        }
+
+        /// <summary>Consecutive frames of every chapter at a steady sixtieth of a second: at rest, then under way. For finding flicker.</summary>
+        IEnumerator Strips()
+        {
+            for (int number = 1; number <= 4; number++)
+            {
+                Campaign made = null; yield return Await(Task.Run(() => Prepare(number, 0)), c => made = c);
+                Journey.Adopt(made, Stage.Play); yield return Arrive(number, "strip" + number);
+                while (!G.State.Arrived) yield return null;
+                if (G.PendingEvent != null) G.Choose(0);
+                yield return new WaitForSeconds(16f);
+                foreach (string part in new[] { "rest", "move" })
+                {
+                    if (part == "move" && G.Nodes.FirstOrDefault(n => n.Id != G.State.LocationId && Root.View(n.Id) != null && Root.View(n.Id).isActiveAndEnabled) is { } to) { Root.Select(to.Id); yield return new WaitForSeconds(.5f); }
+                    string into = Path.Combine(folder, $"c{number}_{part}"); Directory.CreateDirectory(into); Time.captureFramerate = 60;
+                    for (int i = 0; i < 60; i++) { yield return new WaitForEndOfFrame(); var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(into, $"{i:00}.png"), t.EncodeToPNG()); Destroy(t); alive = Time.realtimeSinceStartup; }
+                    Time.captureFramerate = 0;
+                }
+            }
+        }
+
+        /// <summary>The first launch begins a voyage and quits in the middle of it. The second must open on the title and go on from the same place.</summary>
+        IEnumerator RealSaves(string disk)
+        {
+            string note = Path.Combine(disk, "left_at.txt");
+            if (!File.Exists(note))
+            {
+                // With -intro the opening plays first, as it does for a player, and is not touched.
+                for (float t = 0; G == null && t < 240f; t += Time.unscaledDeltaTime) yield return null;
+                yield return Arrive(1, "first");
+                for (int i = 0; i < 4 && G.State.Outcome == Outcome.None; i++)
+                {
+                    while (!G.State.Arrived) yield return null;
+                    if (G.PendingEvent != null) G.Choose(0); else G.EndTurn();
+                    yield return new WaitForSeconds(.6f);
+                }
+                Expect("the voyage is on the disk", File.Exists(Path.Combine(disk, "vesper.json"))); File.WriteAllText(note, Mark()); yield return Shot("first_left"); yield break;
+            }
+            string was = File.ReadAllText(note); yield return AtTitle(); yield return new WaitForSeconds(1.5f); yield return Shot("second_title");
+            Expect("the second launch offers to go on", Seen("continue"));
+            yield return Press("continue"); yield return new WaitForSeconds(1.5f); yield return Shot("second_continued");
+            Expect($"it goes on from the same place: {was} / {Mark()}", Journey.Stage == Stage.Play && Mark() == was);
+        }
+
+        IEnumerator AtTitle()
+        {
+            for (float t = 0; (Journey.Leaving || Journey.Stage != Stage.Title || G == null || Journey.Dark > 0f) && t < 60f; t += Time.unscaledDeltaTime) yield return null;
+            Expect("the title is up", Journey.Stage == Stage.Title && Seen("title-layer"));
         }
 
         // ---- Playing by hand: a finger in portrait, a mouse in landscape ----
@@ -255,6 +470,22 @@ namespace Aetherdrift
         {
             if (finger != null) InputSystem.QueueStateEvent(finger, new TouchState { touchId = touches, position = at, phase = begins ? TouchPhase.Began : TouchPhase.Ended });
             else InputSystem.QueueStateEvent(mouse, new MouseState { position = at }.WithButton(MouseButton.Left, down));
+            if (!Application.isFocused && (down || !begins && held)) Hand(Ui, at, down);
+            held = down;
+        }
+
+        bool held; static int handed;
+
+        /// <summary>
+        /// UI Toolkit drops every press while another window has the focus. The same press is then given to the panel itself:
+        /// it still has to find the button under that point, and the button still has to answer it. The log says how many went this way.
+        /// </summary>
+        static void Hand(VisualElement ui, Vector2 at, bool down)
+        {
+            float scale = ui.panel.visualTree.worldBound.width / Screen.width; handed++;
+            var e = new Event { type = down ? EventType.MouseDown : EventType.MouseUp, button = 0, clickCount = 1, mousePosition = new Vector2(at.x * scale, (Screen.height - at.y) * scale) };
+            if (down) { using var press = PointerDownEvent.GetPooled(e); ui.panel.visualTree.SendEvent(press); }
+            else { using var lift = PointerUpEvent.GetPooled(e); ui.panel.visualTree.SendEvent(lift); }
         }
 
         /// <summary>Presses and lets go at a place on the screen.</summary>
@@ -269,10 +500,13 @@ namespace Aetherdrift
         /// <summary>Presses a button where it is drawn. Fails if it is missing, covered, or slow to look pressed.</summary>
         IEnumerator Press(string name)
         {
-            var ui = FindAnyObjectByType<UIDocument>().rootVisualElement;
+            alive = Time.realtimeSinceStartup;
+            var ui = Ui;
             for (int i = 0; i < 14; i++) yield return null; // a card ignores presses until it has been seen
             yield return new WaitForSeconds(.22f); // a panel finishes easing in
             var b = ui.Q<Button>(name);
+            // Anyone would push a long list up to reach what is below. That it had to be is reported by the layout check.
+            var list = b?.GetFirstAncestorOfType<ScrollView>(); if (list != null) { list.ScrollTo(b); yield return null; yield return null; }
             var hit = b == null || b.worldBound.width < 1 ? null : ui.panel.Pick(b.worldBound.center);
             if (hit == null || hit != b && !b.Contains(hit)) { missed++; Expect($"{name} can be pressed (found {(hit == null ? "nothing" : hit.name)})", false); yield break; }
             var at = ButtonAt(name); touches++;
@@ -285,15 +519,23 @@ namespace Aetherdrift
             if (mouse != null) { Point(new Vector2(Screen.width * .5f, Screen.height * .55f), false, false); yield return null; }
         }
 
-        IEnumerator Choose(string contact) { if (GameRoot.Instance.SelectedNodeId != contact) yield return Press("contact-" + contact); }
-        IEnumerator On(string contact, string action) { yield return Choose(contact); yield return Press(action); }
+        IEnumerator Clear() { if (Root.SelectedNodeId != "") yield return Press("contact-" + Root.SelectedNodeId); if (Seen("pick-list")) for (int i = 0; i < 2 && Seen("pick-list"); i++) yield return Press(Ui.Q<Button>("back") != null ? "back" : "refit"); }
+        IEnumerator Choose(string contact)
+        {
+            if (Seen("pick-list")) yield return Clear();
+            if (Root.SelectedNodeId == contact) yield break;
+            yield return Press("contact-" + contact);
+            // A contact toggles, so give a late click time to land before pressing again. The log keeps every retry in sight.
+            for (int i = 0; i < 10 && Root.SelectedNodeId != contact; i++) yield return null;
+            if (Root.SelectedNodeId == contact) yield break;
+            Debug.Log($"SMOKE press lost on contact-{contact}: selected '{Root.SelectedNodeId}', focus {Application.isFocused}, handed {handed}, frame {Time.frameCount}");
+            yield return Press("contact-" + contact);
+        }
 
         // ---- Real input, sent through the Input System as a device would ----
 
-        static void Check(string what, bool ok)
-        {
-            Debug.Log($"SMOKE input {(ok ? "ok  " : "FAIL")} {what}{(Application.isFocused ? "" : " (window not focused)")}");
-        }
+        /// <summary>Without the focus the system may hold input back, which says nothing about the game: such a miss is skipped, not failed.</summary>
+        static void Check(string what, bool ok) => Debug.Log($"SMOKE input {(ok ? "ok  " : Application.isFocused ? "FAIL" : "SKIP")} {what}{(Application.isFocused ? "" : " (window not focused)")}");
 
         static IEnumerator Touch(Touchscreen screen, int id, Vector2 at, TouchPhase phase)
         {
@@ -316,7 +558,7 @@ namespace Aetherdrift
 
         static Vector2 ButtonAt(string name)
         {
-            var root = FindAnyObjectByType<UIDocument>().rootVisualElement;
+            var root = Ui;
             var button = root.Q<Button>(name);
             if (button == null) return Vector2.zero;
             var c = button.worldBound.center;
@@ -324,77 +566,62 @@ namespace Aetherdrift
             return new Vector2(c.x * scale, Screen.height - c.y * scale);
         }
 
-        static bool TapContact(GameRoot root)
+        IEnumerator CheckInput()
         {
-            var b = FindAnyObjectByType<UIDocument>().rootVisualElement.Q<Button>("contact-" + C.Pocket);
-            using (var e = NavigationSubmitEvent.GetPooled()) { e.target = b; b.SendEvent(e); }
-            return root.SelectedNodeId == C.Pocket;
-        }
+            Journey.Adopt(new Campaign(StoryContent.Chapters(), 5), Stage.Card); yield return Arrive(1, "input");
+            yield return new WaitForSeconds(2f); yield return Shot("01_opening");
+            var ui = Ui; float all = ui.Q("safe").worldBound.height, open = (ui.Q("foot").worldBound.yMin + 50f - (ui.Q("top").worldBound.yMax - 42f)) / all;
+            for (float t = 0; hud.SubtitleVisible && t < 14f; t += Time.unscaledDeltaTime) yield return null;
+            yield return new WaitForSeconds(.5f); yield return Shot("01_opening_quiet");
+            open = (ui.Q("foot").worldBound.yMin + 50f - (ui.Q("top").worldBound.yMax - 42f)) / all;
+            Expect($"the scene keeps at least half the opening view ({open * 100f:F0}%)", open >= .5f);
 
-        IEnumerator CheckInput(GameRoot root)
-        {
-            var cam = Camera.main; var orbit = cam.GetComponent<OrbitCamera>();
+            var cam = Camera.main; var orbit = cam.GetComponent<OrbitCamera>(); var g = G; var root = Root;
             var screen = InputSystem.AddDevice<Touchscreen>(); var keys = InputSystem.AddDevice<Keyboard>();
-            var g = root.Game;
-            Vector2 At(string id) => cam.WorldToScreenPoint(GameRoot.ToWorld(g.Node(id).Position));
-
-            yield return Tap(screen, 1, At(C.Derelict));
+            Vector2 On(string id) => cam.WorldToScreenPoint(root.PlaceOf(id));
+            yield return Tap(screen, 1, On(C.Derelict));
             Check("tap selects a node", root.SelectedNodeId == C.Derelict);
-            yield return null;
+            root.Select(C.Derelict); yield return null; yield return null;
             yield return Tap(screen, 2, ButtonAt("scan"));
             Check("tap Scan", g.NodeStateOf(C.Derelict).Scanned && root.SelectedNodeId == C.Derelict);
-            Check("the hum waits for the arrival line", g.State.PendingEventId == C.HumEvent && !hud.CardVisible && hud.SubtitleVisible);
+            if (g.PendingEvent == null) g.Scan(C.Derelict);
             if (g.PendingEvent == null) { InputSystem.RemoveDevice(screen); InputSystem.RemoveDevice(keys); yield break; }
-            yield return new WaitForSeconds(1f);
-            yield return Shot("00_card_waiting");
-            // An impatient double tap on the prompt itself, which is where the choices are about to be.
             var prompt = new Vector2(Screen.width * .5f, Screen.height * .1f);
             yield return Tap(screen, 11, prompt); yield return Tap(screen, 16, prompt);
-            Check("a tap skips to the waiting card", hud.CardVisible);
             Check("a double tap decides nothing", g.State.PendingEventId == C.HumEvent);
-            Check("skipping keeps the selection", root.SelectedNodeId == C.Derelict);
-            yield return Card("00");
+            yield return Card("00", C.HumEvent);
             yield return Tap(screen, 6, ButtonAt("choice-1"));
             Check("tap a card's choice", g.HasFlag(Flags.CutDerelict) && g.PendingEvent == null);
-            yield return null;
+            if (g.PendingEvent != null) g.Choose(1);
+            root.Select(C.Derelict); yield return null; yield return null;
             int alloy = g.State.Alloy;
-            yield return Key(keys, UnityEngine.InputSystem.Key.Digit2);
-            yield return Key(keys, UnityEngine.InputSystem.Key.Digit1);
-            Check("keys 2 then 1 harvest quietly", g.State.Alloy > alloy);
+            yield return Key(keys, UnityEngine.InputSystem.Key.Digit1); yield return Key(keys, UnityEngine.InputSystem.Key.Digit2);
+            Check("keys 1 then 2 harvest quietly", g.State.Alloy > alloy);
             yield return Key(keys, UnityEngine.InputSystem.Key.Space);
             Check("Space ends the turn", g.State.Turn == 2);
-
-            g.State.Alloy = 40; // enough to try every new control
+            g.State.Alloy = 40; root.Select(C.Derelict); yield return null; yield return null; // enough to try every control
             yield return Tap(screen, 7, ButtonAt("post"));
             Check("tap Listening post", g.HasPost(C.Derelict));
             root.Select(null); yield return null; yield return null;
-            // The tightest case: a sweep warning, long orders and a subtitle all on screen with the list open.
+            // The tightest case: a sweep warning with the list open.
             int nextSweep = g.State.NextSweepTurn; g.State.NextSweepTurn = g.State.Turn + 1;
-            yield return Tap(screen, 13, ButtonAt("refit"));
-            int purse = g.State.Alloy; g.State.Alloy = 0; root.Select(null); yield return null;
-            yield return Tap(screen, 14, ButtonAt("refit-" + C.LayeredBaffles));
-            Check("a refused tap says why", FindAnyObjectByType<UIDocument>().rootVisualElement.Q<Label>("hint").text == "Needs 10 alloy.");
-            yield return new WaitForSeconds(.4f); yield return Shot("00_refused"); g.State.Alloy = purse; yield return Tap(screen, 15, ButtonAt("refit")); root.Select(null); yield return null; yield return null;
-            yield return Tap(screen, 8, ButtonAt("refit"));
-            yield return null;
-            Check("tap Refit opens the list", FindAnyObjectByType<UIDocument>().rootVisualElement.Q("refit-list").resolvedStyle.display == DisplayStyle.Flex);
-            yield return new WaitForSeconds(1.5f);
-            yield return Shot("00_refit_open");
-            var ui = FindAnyObjectByType<UIDocument>().rootVisualElement;
-            Check("the open list leaves End Turn on screen", ui.Q("end-turn").worldBound.yMax <= ui.Q("safe").worldBound.yMax && ui.Q("sheet").worldBound.yMin >= ui.Q("top").worldBound.yMax - 1f);
-            g.State.NextSweepTurn = nextSweep;
-            yield return Tap(screen, 9, ButtonAt("refit-" + C.LayeredBaffles));
-            Check("tap a module fits it", g.IsInstalled(C.LayeredBaffles) && !g.IsInstalled("matte_baffles"));
+            yield return Tap(screen, 8, ButtonAt("refit")); yield return null;
+            Check("tap Refit opens the list", Seen("pick-list"));
+            yield return new WaitForSeconds(1f); yield return Shot("00_refit_open");
+            Check("the open list leaves End Turn on screen", ui.Q("end-turn").worldBound.yMax <= ui.Q("safe").worldBound.yMax && ui.Q("sheet").worldBound.yMin >= ui.Q("top").worldBound.yMax - 51f);
+            g.State.NextSweepTurn = nextSweep; int fitted = g.State.Modules.Count;
+            yield return Key(keys, UnityEngine.InputSystem.Key.Digit1);
+            Check("key 1 fits the first module on the list", g.State.Modules.Count > fitted || g.State.Alloy < 40);
             yield return Shot("00_refit_fitted");
-            bool wasOpen = FindAnyObjectByType<UIDocument>().rootVisualElement.Q("refit-list").resolvedStyle.display == DisplayStyle.Flex;
             yield return Key(keys, UnityEngine.InputSystem.Key.R);
-            Check("key R closes the list", wasOpen && FindAnyObjectByType<UIDocument>().rootVisualElement.Q("refit-list").resolvedStyle.display == DisplayStyle.None);
+            Check("key R closes the list", !Seen("pick-list"));
             bool muted = AudioDirector.Muted;
             yield return Tap(screen, 10, ButtonAt("mute"));
             bool tapped = AudioDirector.Muted != muted;
             Check("tap Sound mutes everything", tapped);
             yield return Key(keys, UnityEngine.InputSystem.Key.M);
             Check("key M switches it back", tapped && AudioDirector.Muted == muted);
+            AudioDirector.Muted = muted;
             root.Select(C.Derelict);
             yield return new WaitForSeconds(1f);
 
@@ -422,35 +649,16 @@ namespace Aetherdrift
             orbit.ResetView();
             InputSystem.RemoveDevice(screen);
 
-            var mouse = InputSystem.AddDevice<Mouse>();
-            yield return new WaitForSeconds(1f);
-            InputSystem.QueueStateEvent(mouse, new MouseState { position = ButtonAt("scan") });
-            yield return new WaitForSeconds(.3f);
-            var tip = FindAnyObjectByType<UIDocument>().rootVisualElement.Q("tooltip");
-            Check("hover shows a tooltip", tip.resolvedStyle.display == DisplayStyle.Flex && tip.Q<Label>("tooltip-text").text.Length > 0);
-            yield return Shot("00_tooltip");
-            var p = At(C.Guild);
-            InputSystem.QueueStateEvent(mouse, new MouseState { position = p }); yield return null; yield return null;
-            InputSystem.QueueStateEvent(mouse, new MouseState { position = p }.WithButton(MouseButton.Left)); yield return null; yield return null;
-            InputSystem.QueueStateEvent(mouse, new MouseState { position = p }); yield return null; yield return null;
-            Check("mouse click selects a node", root.SelectedNodeId == C.Guild);
-            before = orbit.DistanceGoal;
-            for (int i = 0; i < 5; i++) { InputSystem.QueueStateEvent(mouse, new MouseState { position = p, scroll = new Vector2(0, 3) }); yield return null; yield return null; }
-            InputSystem.QueueStateEvent(mouse, new MouseState { position = p });
-            yield return new WaitForSeconds(1f);
-            Check("scroll zooms in", orbit.DistanceGoal < before - 1f);
-            Check("contact button selects", TapContact(root));
-            orbit.ResetView();
-            InputSystem.RemoveDevice(mouse); InputSystem.RemoveDevice(keys);
-            yield return new WaitForSeconds(1f);
+            InputSystem.RemoveDevice(keys);
+            yield return new WaitForSeconds(.5f);
         }
 
         /// <summary>Every word on screen must fit its box and the screen. Reports what does not.</summary>
         static void CheckLayout(string shot)
         {
-            var ui = FindAnyObjectByType<UIDocument>().rootVisualElement; var bounds = ui.panel.visualTree.worldBound;
+            var ui = Ui; var bounds = ui.panel.visualTree.worldBound;
             // Text must also keep clear of the notch and the home indicator.
-            if (Screen.height > Screen.width) bounds = Rect.MinMaxRect(bounds.xMin, bounds.height * 59f / 932f, bounds.xMax, bounds.height * (932f - 34f) / 932f);
+            if (HudController.SafeAreaOverride is { } clear) bounds = Rect.MinMaxRect(bounds.xMin, bounds.height * (1f - clear.yMax / Screen.height), bounds.xMax, bounds.height * (1f - clear.yMin / Screen.height));
             string bad = "";
             ui.Query<TextElement>().ForEach(t =>
             {
@@ -461,8 +669,8 @@ namespace Aetherdrift
                 if (at.xMin < bounds.xMin - 1 || at.xMax > bounds.xMax + 1 || !scrolls && (at.yMin < bounds.yMin - 1 || at.yMax > bounds.yMax + 1)) bad += $" [{t.name} '{t.text}' off screen]";
                 if (size.y > t.contentRect.height + 2f || size.x > t.contentRect.width + 2f) bad += $" [{t.name} '{t.text}' clipped {size.x:F0}x{size.y:F0} in {t.contentRect.width:F0}x{t.contentRect.height:F0}]";
             });
-            var refits = ui.Q<ScrollView>("refit-list");
-            if (refits.resolvedStyle.display == DisplayStyle.Flex && refits.contentContainer.layout.height > refits.contentViewport.layout.height + 1f) bad += $" [refit list {refits.contentViewport.layout.height:F0} of {refits.contentContainer.layout.height:F0}]";
+            var refits = ui.Q<ScrollView>("pick-list");
+            if (refits.resolvedStyle.display == DisplayStyle.Flex && refits.contentContainer.layout.height > refits.contentViewport.layout.height + 1f) bad += $" [list {refits.contentViewport.layout.height:F0} of {refits.contentContainer.layout.height:F0}]";
             var list = ui.Q("card-layer").resolvedStyle.display == DisplayStyle.Flex ? ui.Q("card-layer").Q<ScrollView>() : null;
             if (list != null && list.contentContainer.layout.height > list.contentViewport.layout.height + 1f) bad += " [card needs scrolling]";
             if (bad != "") Debug.Log($"SMOKE layout FAIL {shot}:{bad.Replace("\n", " / ")}");

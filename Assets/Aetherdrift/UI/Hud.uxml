@@ -10,6 +10,7 @@
         <ui:VisualElement class="stat" picking-mode="Ignore"><ui:Label name="turn" class="value" picking-mode="Ignore" /><ui:Label name="turn-key" text="Turn" class="key" picking-mode="Ignore" /></ui:VisualElement>
       </ui:VisualElement>
       <ui:Label name="sweep" picking-mode="Ignore" />
+      <ui:Label name="status" picking-mode="Ignore" />
       <ui:Label name="log" picking-mode="Ignore" />
       <ui:Label name="orders" picking-mode="Ignore" />
     </ui:VisualElement>
@@ -26,20 +27,10 @@
           <ui:Label name="hint" />
         </ui:VisualElement>
         <ui:Label name="node-info" />
-        <ui:ScrollView name="refit-list" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" />
+        <ui:ScrollView name="pick-list" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" />
         <ui:VisualElement name="sheet-rule" class="rule"><ui:VisualElement class="gem" /></ui:VisualElement>
-        <ui:VisualElement name="harvest-row" class="row">
-          <ui:Button name="back" text="Back" class="action" />
-          <ui:Button name="quiet" class="action" />
-          <ui:Button name="hot" class="action" />
-        </ui:VisualElement>
+        <ui:VisualElement name="special" />
         <ui:VisualElement name="action-row" class="row">
-          <ui:Button name="scan" class="action" />
-          <ui:Button name="harvest" class="action" />
-          <ui:Button name="trade" class="action" />
-          <ui:Button name="drift" class="action" />
-          <ui:Button name="post" class="action" />
-          <ui:Button name="refit" class="action" />
           <ui:Button name="end-turn" class="action primary" />
         </ui:VisualElement>
       </ui:VisualElement>
@@ -59,13 +50,33 @@
       <ui:VisualElement class="card">
         <ui:Label name="end-title" class="title" />
         <ui:VisualElement class="rule"><ui:VisualElement class="gem" /></ui:VisualElement>
-        <ui:VisualElement name="end-lines" />
-        <ui:Label name="end-body" class="body" />
-        <ui:Label name="end-note" class="note" />
-        <ui:Button name="restart" text="Drift again" class="action primary" />
+        <ui:ScrollView vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden">
+          <ui:Label name="end-text" class="body" />
+          <ui:VisualElement name="end-lines" />
+          <ui:Label name="end-body" class="body" />
+          <ui:Label name="end-note" class="note" />
+        </ui:ScrollView>
+        <ui:Button name="go-on" class="action primary" />
+        <ui:Button name="to-title" text="Back to the title" class="action quiet" />
       </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:VisualElement name="title-layer" class="layer">
+      <ui:Label name="title-name" text="AETHERDRIFT" />
+      <ui:VisualElement name="title-choices">
+        <ui:Label name="title-problem" class="body" />
+        <ui:Button name="continue" class="title-choice primary" />
+        <ui:Button name="new-voyage" class="title-choice" />
+        <ui:Button name="title-sound" class="title-choice" />
+      </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:VisualElement name="chapter-layer" class="layer" picking-mode="Ignore">
+      <ui:Label name="chapter-number" picking-mode="Ignore" />
+      <ui:Label name="chapter-title" picking-mode="Ignore" />
+      <ui:VisualElement class="rule" picking-mode="Ignore"><ui:VisualElement class="gem" picking-mode="Ignore" /></ui:VisualElement>
+      <ui:Label name="chapter-place" picking-mode="Ignore" />
     </ui:VisualElement>
     <ui:Button name="mute" />
     <ui:VisualElement name="tooltip" picking-mode="Ignore"><ui:Label name="tooltip-text" picking-mode="Ignore" /></ui:VisualElement>
   </ui:VisualElement>
+  <ui:VisualElement name="curtain" picking-mode="Ignore" />
 </ui:UXML>

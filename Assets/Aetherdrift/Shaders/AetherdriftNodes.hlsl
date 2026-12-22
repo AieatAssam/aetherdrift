@@ -7,12 +7,31 @@
 float _VesperNoiseLevel;
 float _VesperCamouflage;
 float _SweepLevel;
+// The place being looked at: middle, reach. How far its light has gone.
+float4 _Looked; float _LookedOn;
+// Set by VesperLights. Lit: share of rooms with a lamp on, how far the dark has come from the stern (1 = all of her), brightness, 1 when in use.
+float4x4 _VesperHull;
+float4 _VesperBox, _VesperLit, _VesperDecksA, _VesperDecksB;
 
 float AD_Hash(float2 p)
 {
     float3 q = frac(float3(p.xyx) * 0.1031);
     q += dot(q, q.yzx + 33.33);
     return frac((q.x + q.y) * q.z);
+}
+
+// How brightly the rooms at a point of the Vesper are lit, or -1 anywhere that is not the Vesper.
+float AD_Rooms(float3 positionWS)
+{
+    if (_VesperLit.w < 0.5) return -1.0;
+    float3 p = mul(_VesperHull, float4(positionWS, 1.0)).xyz;
+    if (any(abs(p) > _VesperBox.xyz)) return -1.0;
+    float2 cell = floor(float2(p.z * 5.0, p.y * 3.4)) + (p.x > 0.0 ? 57.0 : 0.0);
+    float room = AD_Hash(cell + 3.7), lit = smoothstep(room, room + 0.05, _VesperLit.x * 1.05);
+    float along = p.z / _VesperBox.z * 0.5 + 0.5;
+    lit *= smoothstep(-0.02, 0.05, along - _VesperLit.y * 1.08 + (room - 0.5) * 0.12);
+    int deck = clamp((int)floor((4.9 - p.z) / 1.55), 0, 5);
+    return lit * (deck < 4 ? _VesperDecksA[deck] : _VesperDecksB[deck - 4]) * _VesperLit.z * lerp(0.7, 1.25, AD_Hash(cell + 91.3));
 }
 
 float AD_Noise(float2 p)
@@ -26,7 +45,7 @@ float AD_Noise(float2 p)
 float AD_Fbm(float2 p)
 {
     float v = 0.0, a = 0.5;
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < 2; i++)
     {
         v += a * AD_Noise(p);
         p = mul(float2x2(1.6, 1.2, -1.2, 1.6), p);
@@ -52,7 +71,7 @@ void Nebula_float(float2 uv, float4 offset, float3 tintA, float3 tintB, float de
     float edge = saturate(1.0 - r); edge *= edge * (3.0 - 2.0 * edge);
     float body = gas * gas * 4.0 * edge;
     color = lerp(tintA, tintB, saturate(n.z * 1.6 - 0.45 + gas * 0.4)) * offset.w * (0.5 + n.w * 0.9);
-    color = lerp(color, float3(0.55, 0.03, 0.02) * dot(color, 1.0), _SweepLevel * 0.45);
+    color = lerp(color, float3(0.24, 0.27, 0.31) * dot(color, 0.8), _SweepLevel * 0.55);
     // Thin out against solid geometry and against the lens.
     float depthFade = saturate((sceneDepth - screenPos.w) / max(fadeDistance, 0.01)) * saturate((screenPos.w - 3.0) / 8.0);
     alpha = saturate(body * density) * depthFade;
@@ -121,10 +140,15 @@ void Hull_float(float3 positionOS, float3 positionWS, float3 normalWS, float3 vi
     occlusion = ao * lerp(1.0, m.a, surface.z);
 
     float f = pow(1.0 - saturate(dot(n, viewWS)), rimPower);
-    float3 rim = lerp(rimColor, float3(1.0, 0.07, 0.03), _SweepLevel * 0.7);
-    emission = rim * f * ao * ao * saturate(n.y * 0.5 + 0.6);
+    emission = rimColor * (1.0 - 0.6 * _SweepLevel) * f * ao * ao * saturate(n.y * 0.5 + 0.6);
     // Windows dim as the ship goes dark.
-    emission += glowColor * glow * step(0.02, glow) * lerp(0.35, 1.25, saturate(_VesperNoiseLevel * 1.5));
+    float rooms = AD_Rooms(positionWS);
+    emission += glowColor * glow * step(0.02, glow) * (rooms < 0.0 ? lerp(0.35, 1.25, saturate(_VesperNoiseLevel * 1.5)) : rooms);
+
+    // Looked at: lamps out, colour gone, as if the light itself would rather be elsewhere. The edge of it wanders.
+    float3 off = positionWS - _Looked.xyz; float wander = AD_Noise(positionWS.xz * 0.35 + _Time.y * 0.11) + AD_Noise(positionWS.xy * 0.9 - _Time.y * 0.07) * 0.5 - 0.75;
+    float hush = _LookedOn * smoothstep(_Looked.w, _Looked.w * 0.45, length(off) + wander * 3.0);
+    baseColor = lerp(baseColor, dot(baseColor, 0.333) * float3(0.24, 0.28, 0.33), hush); metallic *= 1.0 - 0.7 * hush; emission *= 1.0 - hush;
 }
 
 // A small lamp and the glow around it, drawn on a sphere so it looks the same from everywhere.
@@ -216,7 +240,10 @@ void Plume_float(float2 uv, float3 tint, float time, float seed, out float3 colo
     float body = exp(-pow(x / width, 2.0) * 3.2) * pow(1.0 - y, 1.7);
     float core = exp(-pow(x / (width * 0.33), 2.0) * 3.0) * pow(1.0 - y, 4.0);
     float drive = lerp(0.35, 1.3, saturate(_VesperNoiseLevel * 1.2));
-    color = (tint * body * 1.3 + (tint * 0.4 + 0.6) * core * 3.2) * flick * drive;
+    // The card starts inside the bell. Nothing shows at its cut edge; the flame gathers into a round glow at the throat.
+    float lit = smoothstep(0.02, 0.17, y); float2 throat = float2(x * 1.7, (y - 0.15) * 9.0);
+    float glow = exp(-dot(throat, throat) * 2.6) * smoothstep(0.0, 0.06, y);
+    color = ((tint * body * 1.3 + (tint * 0.4 + 0.6) * core * 3.2) * lit + (tint * 0.6 + 0.4) * glow * 1.5) * flick * drive;
     alpha = saturate(smoothstep(1.0, 0.75, x));
 }
 
@@ -233,14 +260,15 @@ void NoiseRing_float(float2 uv, float time, out float3 color, out float alpha)
 {
     float2 p = uv * 2.0 - 1.0;
     float r = length(p), level = saturate(_VesperNoiseLevel);
-    float ang = atan2(p.y, p.x) * 0.1591549 + 0.5;
+    float2 way = p / max(r, 1e-4);      // noise is read around a circle, so there is no seam and nothing jumps
     float sum = 0.0; float px = max(fwidth(r), 1e-4);
     for (int i = 0; i < 4; i++)
     {
-        float life = frac(time * lerp(0.05, 0.16, level) + i * 0.25);
-        float jag = AD_Noise(float2(ang * 210.0, i * 7.0 + floor(time * 9.0))) - 0.5;
-        float swell = AD_Noise(float2(ang * 14.0, i * 3.0 + time * 0.6));
-        float front = life + jag * swell * 0.045 * level;
+        float life = frac(time * lerp(0.05, 0.16, level) + i * 0.5);
+        float2 drift = float2(time * 0.35, -time * 0.22) + i * 17.0;
+        float ripple = (AD_Noise(way * 9.0 + drift) - 0.5) + (AD_Noise(way * 23.0 - drift * 1.7) - 0.5) * 0.4;
+        float swell = AD_Noise(way * 2.2 + i * 5.0 + time * 0.3);
+        float front = life + ripple * swell * 0.050 * level;
         float d = front - r;
         float w = max(px * 0.8, 0.0011);
         float hair = exp(-d * d / (w * w));
@@ -248,21 +276,20 @@ void NoiseRing_float(float2 uv, float time, out float3 color, out float alpha)
         float fade = smoothstep(0.0, 0.16, life) * pow(1.0 - life, 1.25);
         sum += (hair * (0.55 + 0.9 * swell) + wake) * fade;
     }
-    float ticks = smoothstep(0.42, 0.5, abs(frac(ang * 180.0) - 0.5)) * smoothstep(px * 2.0 + 0.004, 0.0, abs(r - 0.965) - 0.004) * 0.16;
     color = AD_SignatureColor(level) * lerp(0.75, 3.0, level);
-    alpha = saturate(sum + ticks) * smoothstep(0.05, 0.16, r) * smoothstep(1.0, 0.985, r);
+    alpha = saturate(sum * 0.8) * smoothstep(0.05, 0.16, r) * smoothstep(1.0, 0.985, r);
 }
 
 // One-shot shockwave for a single emission.
 void Pulse_float(float2 uv, float age, float strength, out float3 color, out float alpha)
 {
     float2 p = uv * 2.0 - 1.0;
-    float r = length(p); float ang = atan2(p.y, p.x) * 0.1591549 + 0.5;
+    float r = length(p); 
     float front = (1.0 - pow(1.0 - saturate(age), 2.4)) * 0.97;
-    float jag = (AD_Noise(float2(ang * 260.0, age * 30.0)) - 0.5) * 0.02 * strength;
+    float jag = (AD_Noise(p / max(r, 1e-4) * 26.0 + age * 3.0) - 0.5) * 0.02 * strength;
     float d = front + jag - r; float w = max(fwidth(r) * 1.3, 0.0035);
     float hair = exp(-d * d / (w * w));
-    float streaks = 0.35 + 0.9 * AD_Noise(float2(ang * 120.0, 1.7));
+    float streaks = 0.35 + 0.9 * AD_Noise(p / max(r, 1e-4) * 18.0 + 1.7);
     float wake = step(0.0, d) * (exp(-d * 30.0) * 0.34 + exp(-d * 6.5) * 0.085) * streaks;
     color = AD_SignatureColor(saturate(strength * 1.05)) * lerp(1.0, 2.2, strength);
     alpha = saturate(hair + wake * lerp(1.0, 0.6, strength)) * pow(1.0 - saturate(age), 1.3);

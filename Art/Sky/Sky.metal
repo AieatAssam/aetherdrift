@@ -71,14 +71,14 @@ static float4 march(float3 d, float j, constant Look &L) {
         float3 P = d * a; float e = .0024 * a; float2 h = float2(e, -e);
         float3 N = -normalize(h.xyy * field(P + h.xyy, 7, L) + h.yyx * field(P + h.yyx, 7, L) + h.yxy * field(P + h.yxy, 7, L) + h.xxx * field(P + h.xxx, 7, L));
         float3 l = S - P; float dist = length(l); l /= dist; float lit = light(P + N * .03, l, dist, j, L), nl = dot(N, l), nv = saturate(-dot(N, d));
-        float fall = 1 / (.35 + dist * dist * .13), crease = saturate(.45 + field(P + N * .22, 3, L) * -2.2), up = saturate(N.y * .5 + .5);
-        float stain = saturate(fbm(P * 1.1 + L.seed.xyz + 90, 4) * 1.9 + .55); lit *= mix(.35, 1.0, stain); crease *= mix(.5, 1.0, stain);
-        const int K = 34; float dt = .62 / K, inside = 0, lam = saturate(nl * .78 + .22), rimv = pow(1 - nv, 2.5) * saturate(nl + .6) * 2.6, far = saturate((a - 3.2) / 9); far *= far * .8;
+        float fall = 1 / (.35 + dist * dist * .13), crease = .22 + .78 * saturate(.45 + field(P + N * .22, 3, L) * -2.2), up = saturate(N.y * .5 + .5);
+        float stain = saturate(fbm(P * 1.1 + L.seed.xyz + 90, 4) * 1.9 + .55); lit *= mix(.35, 1.0, stain); crease *= mix(.6, 1.0, stain);
+        const int K = 44; float dt = .66 / K, inside = 0, lam = saturate(nl * .78 + .22), rimv = pow(1 - nv, 2.5) * saturate(nl + .6) * 2.6, far = saturate((a - 3.2) / 9); far *= far * .8;
         float3 fog = back * .9 + L.veilB.rgb * .022; float tt = a; int out = 0;
         for (int k = 0; k < K && T > .015; k++) {
             tt = a + (k + j) * dt; float f = field(d * tt, 6, L);
             if (f < SHELL - .03 && k > 3) { if (++out > 2) break; continue; } 
-            float dens = smoothstep(SHELL, .30, f); inside += dens * dt; float al = 1 - exp(-dens * dens * dt * 34);
+            float dens = smoothstep(SHELL, .30, f); inside += dens * dt; float al = 1 - exp(-dens * dens * dt * 30);
             float sun = lit * exp(-inside * 6.5 * (1.2 - lam)) * fall, skin = exp(-max(f, 0.0) * 13);
             float3 c = L.rim.rgb * sun * skin * (lam * lam * .55 + rimv) + L.body.rgb * sun * lam * lam * 1.5 + L.veilA.rgb * sun * skin * (.04 + .20 * lam)
                      + (L.deep.rgb + L.body.rgb * .018) * crease * (.25 + .75 * up);

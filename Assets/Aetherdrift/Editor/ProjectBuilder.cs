@@ -18,7 +18,7 @@ namespace Aetherdrift.EditorTools
     /// Regenerates the slice's data assets, materials and scene from code, and makes player builds.
     /// Rebuilding overwrites the generated scene, so hand edits belong in the source here.
     /// </summary>
-    public static class ProjectBuilder
+    public static partial class ProjectBuilder
     {
         const string Base = "Assets/Aetherdrift";
         const string Gen = Base + "/Generated";
@@ -27,8 +27,9 @@ namespace Aetherdrift.EditorTools
         [MenuItem("Aetherdrift/Rebuild Slice")]
         public static void Setup()
         {
-            foreach (var dir in new[] { Gen, Gen + "/Data", Gen + "/Materials", Gen + "/Meshes", Base + "/Scenes" })
+            foreach (var dir in new[] { Gen, Gen + "/Materials", Gen + "/Meshes", Base + "/Scenes" })
                 Directory.CreateDirectory(dir);
+            AssetDatabase.DeleteAsset(Gen + "/Data");
             AssetDatabase.Refresh();
             Saved.Clear();
             ShaderUtil.allowAsyncCompilation = false;
@@ -38,12 +39,14 @@ namespace Aetherdrift.EditorTools
             foreach (var l in Look.All)
             {
                 if (!File.Exists($"{Gen}/Sky_{l.Name}_front.exr")) { Debug.LogWarning("No sky yet for " + l.Name); continue; }
-                look = l; BuildScene(BakeChapter());
+                look = l; BuildScene(NodesOf(look.Name));
                 scenes.Add(new EditorBuildSettingsScene(ScenePath, true));
             }
             look = Look.All[0];
             if (!Environment.GetCommandLineArgs().Contains("-nointro")) CinematicBuilder.Setup();
             scenes.Insert(0, new EditorBuildSettingsScene(CinematicBuilder.ScenePath, true));
+            if (!Environment.GetCommandLineArgs().Contains("-nointro")) CinematicBuilder.SetupEndings();
+            foreach (var film in new[] { EndingId.Ghost, EndingId.Apex, EndingId.Broker, EndingId.Judas }) scenes.Add(new EditorBuildSettingsScene(CinematicBuilder.EndingScene(film), true));
             EditorBuildSettings.scenes = scenes.ToArray();
             AssetDatabase.SaveAssets();
             Debug.Log("AETHERDRIFT SETUP OK");
@@ -120,28 +123,9 @@ namespace Aetherdrift.EditorTools
 
         // ---- Data ----------------------------------------------------------
 
-        static T Asset<T>(string path, Action<T> fill) where T : ScriptableObject
-        {
-            var a = AssetDatabase.LoadAssetAtPath<T>(path);
-            if (a == null) { a = ScriptableObject.CreateInstance<T>(); AssetDatabase.CreateAsset(a, path); }
-            fill(a);
-            EditorUtility.SetDirty(a);
-            return a;
-        }
-
-        static ChapterSO BakeChapter()
-        {
-            var d = ChapterOneContent.Create();
-            string dir = Gen + "/Data/";
-            var nodes = d.Nodes.Select(n => Asset<SectorNodeSO>(dir + "Node_" + n.Id + ".asset", a => a.Definition = n)).ToList();
-            var modules = d.Modules.Select(m => Asset<ShipModuleSO>(dir + "Module_" + m.Id + ".asset", a => a.Definition = m)).ToList();
-            var events = d.Events.Select(e => Asset<ChapterEventSO>(dir + "Event_" + e.Id + ".asset", a => a.Definition = e)).ToList();
-            var enclave = Asset<EnclaveSO>(dir + "Enclave_" + d.Enclave.Id + ".asset", a => a.Definition = d.Enclave);
-            return Asset<ChapterSO>(dir + "Chapter1_RunningDark.asset", c =>
-            {
-                c.Balance = d.Balance; c.Nodes = nodes; c.Modules = modules; c.Events = events; c.Enclave = enclave;
-            });
-        }
+        /// <summary>Every place any chapter with this look has, once each. The four last chapters share one scene.</summary>
+        static List<SectorNodeDef> NodesOf(string name) =>
+            StoryContent.Chapters().Where(c => c.Look == name).SelectMany(c => c.Nodes).GroupBy(n => n.Id).Select(g => g.First()).ToList();
 
         // ---- Look ----------------------------------------------------------
 
@@ -255,6 +239,7 @@ namespace Aetherdrift.EditorTools
                     case UnityEngine.Object u: p.objectReferenceValue = u; break;
                     case string s: p.stringValue = s; break;
                     case float f: p.floatValue = f; break;
+                    case Vector3 at: p.vector3Value = at; break;
                     case Renderer[] list:
                         p.arraySize = list.Length;
                         for (int i = 0; i < list.Length; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = list[i];
@@ -266,14 +251,14 @@ namespace Aetherdrift.EditorTools
         }
 
         /// <summary>Direction to the star. The sky is baked around it, so rebake after changing it.</summary>
-        static readonly Vector3 Sun = Quaternion.Euler(-3.6f, 9f, 0) * Vector3.forward;
+        static Vector3 Sun => look.ToSun;
 
         /// <summary>Takes in the skies rendered by Art/Sky/bake.sh. Run that first.</summary>
         [MenuItem("Aetherdrift/Import Skies")]
         public static void BakeSky()
         {
             foreach (var l in Look.All)
-                if (File.Exists($"{Gen}/Sky_{l.Name}_front.exr")) ArtTools.BakeSky(Gen, l.Name, Sun, l.SunTint);
+                if (File.Exists($"{Gen}/Sky_{l.Name}_front.exr")) ArtTools.BakeSky(Gen, l.Name, l.ToSun, l.SunTint);
         }
 
         /// <summary>Full detail up close; the light version at a distance, and always on phones (see ConfigurePipeline).</summary>
@@ -302,13 +287,13 @@ namespace Aetherdrift.EditorTools
                 if (s.Kind == "nav") { Part(parent, "Nav light", sphere, nav, s.At, scale: s.Size * 5f); continue; }
                 var axis = new GameObject("Engine").transform;
                 axis.SetParent(parent, false); axis.localPosition = s.At; axis.localRotation = Quaternion.LookRotation(Vector3.back);
-                var card = Part(axis, "Plume", Save(PlumeCard()), plume, Vector3.zero);
+                var card = Part(axis, "Plume", Save(PlumeCard()), plume, new Vector3(0, 0, s.Size * -1.35f));
                 card.transform.localScale = new Vector3(s.Size * 3.4f, s.Size * 9f, 1);
                 card.AddComponent<FaceCamera>().KeepForwardAxis = true;
             }
         }
 
-        static void BuildScene(ChapterSO chapter)
+        static void BuildScene(List<SectorNodeDef> nodes)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             ImportTextures();
@@ -323,7 +308,7 @@ namespace Aetherdrift.EditorTools
                     if (face == null) throw new InvalidOperationException("Run Art/Sky/bake.sh, then Aetherdrift/Import Skies.");
                     m.SetTexture("_" + char.ToUpperInvariant(side[0]) + side.Substring(1) + "Tex", face);
                 }
-                m.SetFloat("_Exposure", 1f); m.SetColor("_Tint", new Color(.5f, .5f, .5f));
+                m.SetFloat("_Exposure", look.SkyLevel); m.SetColor("_Tint", new Color(.5f, .5f, .5f));
             });
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = look.AmbientSky;
@@ -336,8 +321,8 @@ namespace Aetherdrift.EditorTools
 
             var rim = look.Rim;
             var hullMat = Hull("VesperHull", new Color(.0085f, .0105f, .0135f), new Color(.20f, .145f, .095f), new Color(.24f, .25f, .25f), rim, new Color(11f, 4.6f, 1.2f), .4f);
-            var deadMat = Hull("DerelictHull", new Color(.098f, .106f, .110f), new Color(.15f, .23f, .21f), new Color(.10f, .10f, .10f), new Color(.05f, .07f, .05f), new Color(6f, .5f, .2f), .45f, 1f, "Shell");
-            var guildMat = Hull("GuildHull", new Color(.030f, .032f, .070f), new Color(.30f, .32f, .38f), new Color(.13f, .10f, .22f), new Color(.05f, .08f, .26f), new Color(6f, 2.4f, .6f), .9f);
+            var deadMat = Hull("DerelictHull", new Color(.076f, .083f, .087f), new Color(.15f, .23f, .21f), new Color(.10f, .10f, .10f), new Color(.05f, .07f, .05f), new Color(6f, .5f, .2f), .45f, 1f, "Shell");
+            var guildMat = Hull("GuildHull", new Color(.040f, .042f, .058f), new Color(.24f, .21f, .17f), new Color(.105f, .088f, .150f), new Color(.05f, .07f, .16f), new Color(9f, 4.2f, 1.3f), .52f);
             var rockMat = Hull("Rock", new Color(.115f, .098f, .085f), Color.black, Color.black, new Color(.02f, .06f, .05f), Color.black, .5f, 1f, "Rock");
             // Used by the intro and by Chapter 1, not by this scene.
             Hull("LanternHull", new Color(.26f, .27f, .28f), new Color(.52f, .38f, .20f), new Color(.62f, .60f, .55f), new Color(.02f, .05f, .09f), new Color(7f, 8.5f, 11f), .5f);
@@ -352,8 +337,7 @@ namespace Aetherdrift.EditorTools
 
             // Game root
             var rootGo = new GameObject("Game");
-            Set(rootGo.AddComponent<GameRoot>(), ("chapter", chapter));
-            rootGo.AddComponent<SmokeCapture>();
+            Set(rootGo.AddComponent<GameRoot>(), ("look", look.Name));
 
             // Camera
             var camGo = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener)) { tag = "MainCamera" };
@@ -362,7 +346,7 @@ namespace Aetherdrift.EditorTools
             cam.backgroundColor = Color.black;
             cam.fieldOfView = OrbitCamera.FieldOfView; cam.nearClipPlane = .3f; cam.farClipPlane = 1000; cam.allowHDR = true;
             var extra = cam.GetUniversalAdditionalCameraData();
-            extra.renderPostProcessing = true; extra.requiresDepthTexture = true; extra.dithering = true;
+            extra.renderPostProcessing = true; extra.requiresDepthTexture = true; extra.dithering = true; extra.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
             camGo.AddComponent<OrbitCamera>();
 
             // Light: one hard star, and a faint emerald bounce so the shadow side keeps its shape.
@@ -370,15 +354,17 @@ namespace Aetherdrift.EditorTools
             key.type = LightType.Directional; key.color = look.Key; key.intensity = look.KeyPower;
             key.shadows = LightShadows.Soft; key.shadowStrength = 1f; key.shadowBias = .4f; key.shadowNormalBias = .25f;
             // Swung wide of the visible star: the same mood, but it rakes across the plating.
-            key.transform.rotation = Quaternion.LookRotation(-(Quaternion.Euler(-28f, -76f, 0) * Vector3.forward));
+            key.transform.rotation = Quaternion.LookRotation(-look.ToKey);
             RenderSettings.sun = key;
             var bounce = new GameObject("Nebula bounce").AddComponent<Light>();
             bounce.type = LightType.Directional; bounce.color = look.Bounce; bounce.intensity = look.BouncePower; bounce.shadows = LightShadows.None;
-            bounce.transform.rotation = Quaternion.LookRotation(-new Vector3(.7f, .25f, -.65f));
+            bounce.transform.rotation = Quaternion.LookRotation(-look.BounceFrom);
+            var back = new GameObject("Light from beyond").AddComponent<Light>();
+            back.type = LightType.Directional; back.color = look.Back; back.intensity = look.BackPower; back.shadows = LightShadows.None; back.transform.rotation = Quaternion.LookRotation(-look.BackFrom);
 
             // Sky
             var sky = new GameObject("Sky").transform;
-            Part(sky, "Stars", AssetDatabase.LoadAssetAtPath<Mesh>(Gen + "/Stars_" + look.Name + ".asset"), Mat("Stars", Graph("Star"), m => m.renderQueue = 2990));
+            Part(sky, "Stars", AssetDatabase.LoadAssetAtPath<Mesh>(Gen + "/Stars_" + look.Name + ".asset"), Mat("Stars", Graph("Star"), m => m.renderQueue = 2990), scale: 1.5f);     // beyond every moon and planet
             var flare = Part(sky, "Star glare", quad, Mat("StarGlare", Graph("Flare"), m => { m.SetColor("_Tint", look.Flare); m.renderQueue = 2991; }), Sun * 420f, scale: look.FlareSize);
             flare.AddComponent<FaceCamera>();
             Backdrop(sky);
@@ -413,16 +399,50 @@ namespace Aetherdrift.EditorTools
             var sockets = Ship(model, "Vesper", hullMat);
             Socketed(model, sockets, amber, plume);
             Set(vesper.AddComponent<VesperView>(), ("hull", hull));
+            Set(vesper.AddComponent<VesperLights>(), ("model", model));
+            // Six rows of lamps along her flanks. Chapter 4 puts them out one deck at a time.
+            if (look.Name == "harbour")
+            {
+                var decks = new[] { "deck_signals", "deck_fore_ward", "deck_chapel", "deck_workshops", "deck_aft_ward", "deck_reactor" };
+                for (int d = 0; d < decks.Length; d++)
+                {
+                    var row = Holder(model, "Deck_" + decks[d]);
+                    for (int i = 0; i < 2; i++) foreach (int side in new[] { -1, 1 })
+                    {
+                        if (i == 1 && (d + (side > 0 ? 1 : 0)) % 3 != 0) continue;      // a lamp a deck, now and then two: a working ship, not a string of lights
+                        float z = 4.4f - d * 1.55f - i * .5f - ((d * 37 + side * 11 + 40) % 9) * .07f; Part(row, "Deck lamp", sphere, amber, new Vector3(side * Mathf.Lerp(1.02f, .42f, Mathf.InverseLerp(-1f, 5f, z)), .30f, z), scale: .085f);
+                    }
+                }
+            }
 
             // Built-in shapes carry no vertex colours, which the hull shader needs, so they get a plain dark metal.
             var plain = Mat("PlainMetal", Shader.Find("Universal Render Pipeline/Lit"), m => { m.SetColor("_BaseColor", new Color(.17f, .18f, .19f)); m.SetFloat("_Metallic", .5f); m.SetFloat("_Smoothness", .35f); });
-            foreach (var so in chapter.Nodes)
+            void GasCloud(Vector3 at, Vector3 spread, int count, float bright)
             {
-                var n = so.Definition;
+                for (int i = 0; i < count; i++) Wisp(pocketGas, at + new Vector3(Range(-1, 1) * spread.x, Range(-1, 1) * spread.y, Range(-1, 1) * spread.z), Range(5f, 9.5f), Range(.5f, 1.1f) * bright);
+            }
+            ArtTwo.ImportTextures();
+            var sites = Sites(guildMat, boatMat, hullMat, amber, plume, GasCloud);
+            foreach (var s in sites)
+            {
+                var go = new GameObject(s.Name); go.transform.position = s.At;
+                var body = Holder(go.transform, "Body"); s.Build(body);
+                go.AddComponent<SphereCollider>().radius = s.Reach * .8f;
+                var ring = Part(go.transform, "Selection", Save(Torus(1f, .0022f)), select, s.LookAt, scale: s.Reach);
+                var view = go.AddComponent<NodeView>();
+                Set(view, ("nodeId", s.Id), ("spinSpeed", s.Spin), ("selectionRing", ring.GetComponent<Renderer>()), ("anchor", s.Anchor), ("lookAt", s.LookAt), ("viewDistance", s.View));
+                if (s.Spin != 0) Set(view, ("spin", body));
+                if (s.Post == null) continue;
+                var post = Holder(go.transform, "Listening post", s.Post.Value, new Vector3(6, 40, -4), .8f);
+                Socketed(post, Ship(post, "Post", hullMat), amber, plume); post.gameObject.SetActive(false); Set(view, ("post", post.gameObject));
+            }
+            Fixtures(model, amber);
+            if (sites.Count == 0) foreach (var n in nodes)
+            {
                 var go = new GameObject(n.DisplayName);
                 go.transform.position = GameRoot.ToWorld(n.Position);
                 var body = new GameObject("Body").transform; body.SetParent(go.transform, false);
-                float spin = .5f, reach = 3f;
+                float spin = .5f, reach = 3f; var centre = Vector3.zero; var anchor = n.Type == SectorType.NebulaPocket ? Vector3.zero : n.Type == SectorType.Derelict ? new Vector3(-1.5f, -1.6f, -7f) : new Vector3(2f, -2.2f, -5.5f);
                 bool lifeboat = n.Type == SectorType.Lifeboat;
                 switch (n.Type)
                 {
@@ -440,6 +460,10 @@ namespace Aetherdrift.EditorTools
                         }
                         reach = 3.8f; spin = .15f;
                         break;
+                    case SectorType.SilentArk:
+                        // An ark like her own, years dead. It lies above and beyond the gas pocket, or the gas would hide it.
+                        reach = 4.6f; spin = 0; centre = new Vector3(-1.5f, 4.6f, 6f); body.localPosition = centre; body.localRotation = Quaternion.Euler(9, 214, -16); Put(body, "OtherArk", Vector3.zero, Vector3.zero, World, false);
+                        break;
                     case SectorType.NebulaPocket:
                         reach = 3.6f;
                         for (int i = 0; i < 12; i++)
@@ -456,7 +480,7 @@ namespace Aetherdrift.EditorTools
                 go.AddComponent<SphereCollider>().radius = reach * .8f;
                 var ring = Part(go.transform, "Selection", Save(Torus(1f, .0022f)), select, Vector3.zero, scale: reach);
                 var view = go.AddComponent<NodeView>();
-                Set(view, ("nodeId", n.Id), ("spinSpeed", spin), ("selectionRing", ring.GetComponent<Renderer>()));
+                Set(view, ("nodeId", n.Id), ("spinSpeed", spin), ("selectionRing", ring.GetComponent<Renderer>()), ("anchor", anchor), ("lookAt", centre)); ring.transform.localPosition = centre;
                 if (lifeboat) continue;     // MargueriteView moves her, and nobody can plant a post on her
                 var post = new GameObject("Listening post"); post.transform.SetParent(go.transform, false);
                 post.transform.localPosition = new Vector3(n.Position.X < 0 ? .55f : -.55f, .5f, -.5f) * reach; post.transform.localScale = Vector3.one * .8f;
@@ -464,12 +488,12 @@ namespace Aetherdrift.EditorTools
                 post.SetActive(false);
                 Set(view, ("spin", body), ("post", post));
             }
-            if (File.Exists("Art/Models/Rock0.bin"))
+            if (File.Exists("Art/Models/Rock0.bin") && look.Name != "harbour" && look.Name != "rim")
             {
                 var rocks = Enumerable.Range(0, 4).Select(i => Save(ArtTools.Model("Rock" + i, out _))).ToArray();
                 var pebbles = Enumerable.Range(0, 4).Select(i => Save(ArtTools.Model($"Rock{i}_Lite", out _))).ToArray();
                 var field = new GameObject("Debris").transform;
-                var centre = GameRoot.ToWorld(chapter.Nodes.First(n => n.Definition.Type == SectorType.Derelict).Definition.Position);
+                var centre = sites.Count > 0 ? sites[0].At : GameRoot.ToWorld(nodes.First(n => n.Type == SectorType.Derelict).Position);
                 for (int i = 0; i < 130; i++)
                 {
                     float a = Range(0, 6.28f), r = Range(5f, 26f); float size = Mathf.Lerp(.03f, .75f, Mathf.Pow(Range(0, 1), 9f));
@@ -550,24 +574,33 @@ namespace Aetherdrift.EditorTools
             switch (look.Behind)
             {
                 case Look.Backdrop.GasGiant:
-                    Body("Dead world", "GasGiant", new Vector3(-4.5f, 33f, 0), 46f, new Color(1.55f, 1.29f, .99f), .38f, true, new Vector3(16, 0, -20));
+                    Body("Dead world", "GasGiant", new Vector3(-4.5f, 33f, 0), 46f, new Color(1.02f, .87f, .72f), .38f, true, new Vector3(16, 0, -20));
                     break;
                 case Look.Backdrop.Moon when Tex("CinematicMoon") != null:
                     Body("Cinder moon", "CinematicMoon", new Vector3(-3.2f, 31f, 0), 15f, new Color(1.9f, 1.15f, .66f), -.15f, false, new Vector3(24, 130, 0));
                     break;
                 case Look.Backdrop.Earth when Tex("CinematicMoon") != null:
-                    // She hides where she hid six years ago. The Moon is close, half dark, and no longer whole.
-                    var moon = Body("Broken Moon", "CinematicMoon", new Vector3(-1.5f, 35f, 0), 58f, new Color(1.25f, 1.18f, 1.10f), .20f, false, new Vector3(8, 0, 0), Save(BrokenSphere()));
+                    // She hides where she hid six years ago. The Moon is a near thing, not part of the sky: from the place called its shadow
+                    // it stands in front of the Sun, and from everywhere else it has slid aside.
+                    var luna = new GameObject("The Moon").transform; luna.position = new Vector3(-9.2f, 5.2f, 50f); const float Radius = 13.5f;
+                    var turned = Quaternion.FromToRotation(Wound, new Vector3(.66f, .52f, -.54f)) * Quaternion.Euler(8, 0, 0); var dawn = (look.ToSun * .62f + new Vector3(.62f, .30f, -.46f)).normalized;
+                    var stone = Mat("Broken Moon", Graph("Planet"), m => { m.SetVector("_SunDirection", dawn); m.SetTexture("_Clouds", Tex("CinematicMoon")); m.SetColor("_Grade", new Color(1.25f, 1.18f, 1.10f)); m.SetFloat("_Rings", 0); });
+                    Part(luna, "Broken Moon", Save(BrokenSphere()), stone, default, turned.eulerAngles, Radius);
                     var rng = new System.Random(11); float R(float a, float b) => Mathf.Lerp(a, b, (float)rng.NextDouble());
-                    var shards = Enumerable.Range(0, 3).Select(i => Save(Shard(i))).ToArray();
-                    var wound = moon.transform.rotation * Wound;
-                    for (int i = 0; i < 90; i++)
+                    var shards = Enumerable.Range(0, 3).Select(i => Save(Shard(i))).ToArray(); var wound = turned * Wound;
+                    for (int i = 0; i < 110; i++)
                     {
                         // Pieces hang where they were thrown: thick near the wound, thinning out along one shallow arc.
-                        float far = Mathf.Pow(R(0, 1), 1.7f); var drift = (wound + new Vector3(-.75f, .10f, .15f) * far * 1.5f).normalized;
-                        var at = moon.transform.position + drift * 58f * (1.0f + far * 1.5f) + new Vector3(R(-1, 1), R(-1, 1) * .45f, R(-1, 1)) * (5f + far * 16f);
-                        Part(sky, "Moon shard", shards[i % 3], moon.GetComponent<Renderer>().sharedMaterial, at, new Vector3(R(0, 360), R(0, 360), R(0, 360)), Mathf.Lerp(.35f, 7.5f, Mathf.Pow(R(0, 1), 5f)));
+                        float far = Mathf.Pow(R(0, 1), 1.7f); var drift = (wound + new Vector3(.75f, .10f, .15f) * far * 1.5f).normalized;
+                        var at = drift * Radius * (1.02f + far * 1.5f) + new Vector3(R(-1, 1), R(-1, 1) * .45f, R(-1, 1)) * (1.1f + far * 3.8f);
+                        Part(luna, "Moon shard", shards[i % 3], stone, at, new Vector3(R(0, 360), R(0, 360), R(0, 360)), Mathf.Lerp(.05f, 1.5f, Mathf.Pow(R(0, 1), 6f)));
                     }
+                    // Six years on. She fills everything below the ship, her wound breaking the horizon.
+                    var home = Quaternion.Euler(43f, 22f, 0) * Vector3.forward * 360f; var facing = -home.normalized; var right = Vector3.Cross(Vector3.up, home).normalized;
+                    var day = (look.ToSun * .55f + Vector3.up * .60f + facing * .62f - right * .35f).normalized;
+                    var earth = CinematicBuilder.BrokenEarth(sky, 190f, 1f, day, new Color(2.1f, 2.0f, 1.9f), "Harbour");
+                    var ash = earth.Find("Dust").GetComponent<Renderer>().sharedMaterial; ash.SetFloat("_Gain", .85f); ash.SetColor("_SunColor", new Color(1.5f, 1.4f, 1.3f)); EditorUtility.SetDirty(ash);     // a veil, not salt
+                    earth.localPosition = home; earth.localRotation = CinematicBuilder.WoundTowards((facing * .20f + right * .78f + Vector3.up * .60f).normalized, Vector3.up);
                     break;
             }
         }
@@ -695,21 +728,37 @@ namespace Aetherdrift.EditorTools
             Shader.SetGlobalFloat("_VesperNoiseLevel", .3f); Shader.SetGlobalFloat("_VesperCamouflage", .1f); Shader.SetGlobalFloat("_SweepLevel", 0f);
             foreach (var n in UnityEngine.Object.FindObjectsByType<NodeView>()) n.transform.Find("Selection").gameObject.SetActive(false);
             GameObject.Find("Signature ring").transform.localScale = Vector3.one * 17f;
+            var start = UnityEngine.Object.FindObjectsByType<NodeView>().FirstOrDefault(n => n.NodeId == look.Start); var ship = GameObject.Find("Vesper").transform; if (start != null) ship.position = start.Anchorage;
+            GameObject.Find("Signature ring").transform.position = ship.position; var eye = ship.position - Vector3.ClampMagnitude(ship.position * .5f, 4f);
+            foreach (var h in UnityEngine.Object.FindObjectsByType<ShowWhen>()) if (h.Flag == "core_ghost" || h.Flag == "rival_guild") h.transform.GetChild(0).gameObject.SetActive(true);
             foreach (var ps in UnityEngine.Object.FindObjectsByType<ParticleSystem>()) ps.Simulate(20, true, true);
+            void Rooms(float share, float dark)
+            {
+                Shader.SetGlobalMatrix("_VesperHull", ship.Find("Hull/Model").worldToLocalMatrix); Shader.SetGlobalVector("_VesperBox", new Vector4(4, 8, 13)); Shader.SetGlobalVector("_VesperLit", new Vector4(share, dark, .9f, 1));
+                Shader.SetGlobalVector("_VesperDecksA", Vector4.one); Shader.SetGlobalVector("_VesperDecksB", Vector4.one);
+                foreach (var r in ship.GetComponentsInChildren<Renderer>(true)) if (r.name == "Plume" || r.name == "Nav light") r.enabled = dark == 0 && (r.name != "Plume" || share > .2f);
+            }
             // -phone renders what an iPhone gets: its pipeline asset and the light meshes.
             bool phone = args.Contains("-phone");
             QualitySettings.SetQualityLevel(Array.FindIndex(QualitySettings.names, q => q.Contains("Mobile") == phone), true);
             Debug.Log($"AETHERDRIFT PREVIEW quality {QualitySettings.names[QualitySettings.GetQualityLevel()]}, max LOD {QualitySettings.maximumLODLevel}");
-            foreach (var shot in new[] { ("", 1600, 1000, OrbitCamera.HomeYaw, OrbitCamera.HomePitch, OrbitCamera.HomeDistance), ("_close", 1600, 1000, 62f, 9f, 8f), ("_portrait", 590, 1278, OrbitCamera.HomeYaw, OrbitCamera.HomePitch, OrbitCamera.HomeDistance) })
+            // -places also frames every place with the ship lying there, as the game does.
+            var stops = args.Contains("-places") ? UnityEngine.Object.FindObjectsByType<NodeView>().Select(n => ("_at_" + n.NodeId, 1280, 800, OrbitCamera.HomeYaw, OrbitCamera.HomePitch, OrbitCamera.HomeDistance)) : Enumerable.Empty<(string, int, int, float, float, float)>();
+            foreach (var shot in new[] { ("", 1600, 1000, OrbitCamera.HomeYaw, OrbitCamera.HomePitch, OrbitCamera.HomeDistance), ("_close", 1600, 1000, 62f, 9f, 8f), ("_quiet", 1280, 800, OrbitCamera.HomeYaw, OrbitCamera.HomePitch, OrbitCamera.HomeDistance), ("_losing", 1280, 800, OrbitCamera.HomeYaw, OrbitCamera.HomePitch, OrbitCamera.HomeDistance), ("_portrait", 590, 1278, OrbitCamera.HomeYaw, OrbitCamera.HomePitch, OrbitCamera.HomeDistance) }.Concat(stops))
             {
+                var stop = shot.Item1.StartsWith("_at_") ? UnityEngine.Object.FindObjectsByType<NodeView>().First(n => "_at_" + n.NodeId == shot.Item1) : null;
+                if (stop != null) { ship.position = stop.Anchorage; eye = Vector3.Lerp(ship.position, stop.Focus, .4f); GameObject.Find("Signature ring").transform.position = ship.position; }
                 var rt = new RenderTexture(shot.Item2, shot.Item3, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
                 cam.targetTexture = rt;
-                OrbitCamera.Place(cam.transform, (float)shot.Item2 / shot.Item3, Vector3.zero, shot.Item4, shot.Item5, shot.Item6);
+                OrbitCamera.Place(cam.transform, (float)shot.Item2 / shot.Item3, shot.Item1 == "_close" ? ship.position : eye, shot.Item4, shot.Item5, shot.Item6);
                 UnityEngine.Object.FindAnyObjectByType<SkyAnchor>().Follow(cam.transform);
                 foreach (var f in UnityEngine.Object.FindObjectsByType<FaceCamera>()) f.Face(cam.transform);
                 var layers = UnityEngine.Object.FindAnyObjectByType<NebulaLayers>(); layers.Face(cam.transform);
                 var block = new MaterialPropertyBlock();
                 foreach (var w in layers.Wisps) { block.SetVector("_LayerOffset", w.Offset); w.View.SetPropertyBlock(block); }
+                if (GameObject.Find("Shadow") is { } shade) shade.transform.position = stop != null && stop.NodeId == "quay_middle" ? ship.position : new Vector3(0, -900, 0);
+                if (look.Name == "harbour") RenderSettings.sun.intensity = shot.Item1 == "" || shot.Item1 == "_close" || shot.Item1 == "_portrait" || shot.Item1 == "_at_moons_shadow" ? look.KeyPower * VesperLights.ShadowKey : look.KeyPower;
+                Rooms(shot.Item1 == "_quiet" || look.Name == "harbour" && (shot.Item1 == "" || shot.Item1 == "_close" || shot.Item1 == "_at_moons_shadow") ? .05f : .38f, shot.Item1 == "_losing" ? .55f : 0);
                 for (int i = 0; i < 3; i++) cam.Render();
                 RenderTexture.active = rt;
                 var t = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
@@ -723,12 +772,13 @@ namespace Aetherdrift.EditorTools
         {
             const int n = 96, k = 6;
             var v = new List<Vector3>(); var t = new List<int>();
+            // Three arcs with gaps between them, so it is never taken for a ring of sound.
             for (int i = 0; i < n; i++) for (int j = 0; j < k; j++)
             {
                 float a = i * Mathf.PI * 2 / n, b = j * Mathf.PI * 2 / k, r = radius + Mathf.Cos(b) * tube;
                 v.Add(new Vector3(Mathf.Cos(a) * r, Mathf.Sin(b) * tube, Mathf.Sin(a) * r));
                 int p = i * k + j, q = i * k + (j + 1) % k, s = (i + 1) % n * k + j, u = (i + 1) % n * k + (j + 1) % k;
-                t.AddRange(new[] { p, q, u, p, u, s });
+                if (i * 3f / n % 1f < .74f) t.AddRange(new[] { p, q, u, p, u, s });
             }
             var m = new Mesh { name = "SelectionRing" };
             m.SetVertices(v); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateBounds();

@@ -179,20 +179,20 @@ namespace Aetherdrift.EditorTools
         /// <summary>Stars are geometry so they stay pin-sharp at any resolution. The dust hides them.</summary>
         static void Stars(Texture2D pano, string path)
         {
-            var r = new System.Random(11);
+            int seed = 11; foreach (char ch in Path.GetFileName(path)) seed = seed * 31 + ch; var r = new System.Random(seed);     // every chapter has its own stars
             double U() => r.NextDouble();
             var v = new List<Vector3>(); var c = new List<Color>(); var uv = new List<Vector4>(); var t = new List<int>();
-            var axis = new Vector3(.25f, 1f, .15f).normalized;
-            for (int i = 0; i < 9000; i++)
+            var axis = new Vector3((float)U() - .5f, 1f, (float)U() - .5f).normalized;
+            for (int i = 0; i < 24000; i++)
             {
                 float z = (float)(U() * 2 - 1), a = (float)(U() * Math.PI * 2), s = Mathf.Sqrt(1 - z * z);
                 var d = new Vector3(s * Mathf.Cos(a), z, s * Mathf.Sin(a));
                 if (i % 2 == 0) d = Vector3.ProjectOnPlane(d, axis).normalized + axis * (float)((U() + U() + U() - 1.5) * .35);
                 d.Normalize();
                 float through = pano.GetPixelBilinear(.5f - Mathf.Atan2(d.z, d.x) / (2 * Mathf.PI), 1 - Mathf.Acos(Mathf.Clamp(d.y, -1, 1)) / Mathf.PI).a;
-                float mag = Mathf.Pow((float)U(), 7f);                      // a few brilliant, thousands faint
+                float mag = Mathf.Pow((float)U(), 11f);                      // a few brilliant, thousands faint
                 float bright = Mathf.Lerp(.12f, 5f, mag) * Mathf.Lerp(.05f, 1f, through * through);
-                float size = Mathf.Lerp(.055f, .13f, mag) * (mag > .72f ? 9f : 1f);   // big quads leave room for spikes
+                float size = Mathf.Lerp(.040f, .105f, mag) * (mag > .955f ? 9f : 1f);   // big quads leave room for spikes
                 float k = (float)U();
                 var tint = k < .55f ? Color.Lerp(new Color(.62f, .76f, 1f), Color.white, k / .55f) : Color.Lerp(Color.white, new Color(1f, .62f, .34f), (k - .55f) / .45f);
                 var right = Vector3.Cross(Mathf.Abs(d.y) < .95f ? Vector3.up : Vector3.right, d).normalized; var up = Vector3.Cross(d, right);
@@ -200,7 +200,7 @@ namespace Aetherdrift.EditorTools
                 for (int q = 0; q < 4; q++)
                 {
                     float x = q == 0 || q == 1 ? -1 : 1, y = q == 0 || q == 3 ? -1 : 1;
-                    v.Add(d * R + (right * x + up * y) * h); c.Add(tint); uv.Add(new Vector4(x * .5f + .5f, y * .5f + .5f, bright, mag > .72f ? 1 : 0));
+                    v.Add(d * R + (right * x + up * y) * h); c.Add(tint); uv.Add(new Vector4(x * .5f + .5f, y * .5f + .5f, bright, mag > .955f ? 1 : 0));
                 }
                 t.AddRange(new[] { b, b + 1, b + 2, b, b + 2, b + 3 });
             }
