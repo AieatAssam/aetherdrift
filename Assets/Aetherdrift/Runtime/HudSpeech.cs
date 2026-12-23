@@ -90,7 +90,7 @@ namespace Aetherdrift
             foreach (var line in spoken)
             {
                 string role = Script.Role(line.Speaker);
-                var who = new Label($"<color=#FFC470>{line.Speaker}</color>  {role}"); who.AddToClassList("speaker"); into.Add(who);
+                var who = new Label($"<color=#9CCDC6>{line.Speaker}</color>  {role}"); who.AddToClassList("speaker"); into.Add(who);
                 var words = new Label(line.Text); words.AddToClassList("speech"); into.Add(words);
                 if (!Aetherdrift.Cinematic.EndingFilm.Heard.Contains(line.VoiceId)) reading.Enqueue(line);     // the film has said it already
             }

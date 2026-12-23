@@ -1,4 +1,5 @@
 /* An instrument, not a form: words on soft darkness, hairlines, and one accent (amber).
+   Amber and a border mean "press me". People speak in white and sea green, beside a thin line, and never wear either.
    The feathered backings are drawn by HudController, since USS has no gradients. */
 #safe { flex-grow: 1; justify-content: flex-start; align-items: center; color: rgb(222, 229, 222); font-size: 15px; -unity-font-definition: url("../Fonts/Barlow-Regular.ttf"); }
 .unity-label { margin: 0; padding: 0; text-shadow: 0 0 7px rgba(0, 0, 0, 0.95); }
@@ -13,8 +14,9 @@
 .value.loud, .value.changed { color: rgb(255, 190, 98); }
 .value.changed { transition-duration: 0s; }
 .key { font-size: 12px; color: rgb(186, 199, 190); }
-#sweep { margin-top: 8px; color: rgb(255, 190, 98); white-space: normal; }
-#sweep.active { align-self: flex-start; padding: 3px 9px; color: rgb(18, 12, 4); background-color: rgb(255, 190, 98); -unity-font-definition: url("../Fonts/Barlow-Medium.ttf"); text-shadow: 0 0 0 rgba(0, 0, 0, 0); }
+#sweep { margin-top: 8px; color: rgb(255, 158, 120); white-space: normal; }
+/* An alarm, not a button: no edge all round, and not amber. */
+#sweep.active { align-self: flex-start; padding: 3px 10px; color: rgb(255, 226, 214); border-left-width: 3px; border-color: rgb(255, 110, 78); background-color: rgba(150, 46, 28, 0.62); -unity-font-definition: url("../Fonts/Barlow-Medium.ttf"); }
 #status { margin-top: 6px; font-size: 14px; color: rgb(205, 216, 208); white-space: normal; }
 #orders { margin-top: 7px; color: rgb(236, 241, 234); white-space: normal; transition-property: opacity; transition-duration: 0.2s; }
 #orders.hushed { opacity: 0; }
@@ -27,7 +29,7 @@
 #foot { width: 100%; padding-top: 40px; margin-top: -30px; align-items: center; flex-shrink: 1; }
 .wide #foot { width: 760px; padding-left: 60px; padding-right: 60px; }
 #subtitle { max-width: 600px; margin: 0 18px 14px 18px; display: none; align-items: center; flex-shrink: 0; }
-#subtitle-speaker { font-size: 13px; color: rgb(255, 190, 98); }
+#subtitle-speaker { font-size: 13px; color: rgb(156, 205, 198); }
 #subtitle-text { font-size: 18px; color: rgb(244, 246, 240); white-space: normal; margin-top: 2px; -unity-text-align: upper-center; }
 
 #sheet { width: 100%; padding: 0 16px; flex-shrink: 1; }
@@ -35,9 +37,9 @@
 #sheet-head { flex-direction: row; justify-content: space-between; align-items: flex-end; margin-top: 8px; }
 #node-name { font-size: 22px; -unity-font-definition: url("../Fonts/Marcellus-Regular.ttf"); color: rgb(240, 243, 236); flex-shrink: 1; white-space: normal; }
 #node-name.prompt { font-size: 14px; -unity-font-definition: url("../Fonts/Barlow-Regular.ttf"); color: rgb(200, 211, 203); }
-#hint { font-size: 13px; color: rgb(255, 190, 98); margin: 0 0 2px 10px; flex-shrink: 0; }
+#hint { font-size: 13px; color: rgb(200, 211, 203); margin: 0 0 2px 10px; flex-shrink: 0; }
 #node-info { font-size: 14px; color: rgb(200, 211, 203); white-space: normal; margin-top: 3px; }
-#node-info.why { color: rgb(255, 190, 98); }
+#node-info.why { color: rgb(255, 142, 112); }
 .row { flex-direction: row; justify-content: flex-end; }
 
 .rule { height: 1px; margin: 11px 0 5px 0; background-color: rgba(214, 178, 122, 0.42); align-items: center; }
@@ -64,25 +66,26 @@
 .deadly, .deadly .order-detail, .deadly .choice-detail { color: rgb(255, 142, 112); }
 .primary.deadly { background-color: rgb(150, 46, 28); color: rgb(255, 236, 226); }
 /* On a phone End Turn keeps a line of its own, always the same size in the same place. */
-#action-row { flex-wrap: wrap; }
+#special { margin-left: -3px; margin-right: -3px; }
+#action-row { flex-wrap: wrap; margin-left: -3px; margin-right: -3px; }
 #action-row > .action { flex-basis: 20%; }
-#action-row > .primary { flex-basis: 100%; max-width: none; margin-left: 0; margin-top: 2px; min-height: 48px; }
+#action-row > .primary { flex-basis: 90%; max-width: none; margin-left: 3px; margin-top: 6px; min-height: 48px; }
 .wide #action-row { flex-wrap: nowrap; }
 .wide #action-row > .action { flex-basis: 0; }
 .wide #action-row > .primary { flex-basis: 0; max-width: 210px; margin-left: 6px; margin-top: 0; min-height: 52px; }
 
 /* Orders only this chapter has. Two to a row, each with what it will do. */
 #special { flex-direction: row; flex-wrap: wrap; justify-content: space-between; margin-bottom: 4px; }
-.order { width: 49%; flex-grow: 1; min-height: 60px; padding: 6px 8px 6px 0; align-items: flex-start; justify-content: center; border-bottom-width: 1px; border-color: rgba(214, 178, 122, 0.24); }
-.wide .order { width: 32%; }
+.order { width: 46%; flex-grow: 1; min-height: 60px; padding: 6px 8px 6px 0; align-items: flex-start; justify-content: center; border-bottom-width: 1px; border-color: rgba(214, 178, 122, 0.24); }
+.wide .order { width: 30%; }
 .order-label { font-size: 16px; color: rgb(255, 206, 134); -unity-text-align: upper-left; white-space: normal; }
 .order-detail { font-size: 13px; color: rgb(200, 211, 203); -unity-text-align: upper-left; white-space: normal; margin-top: 1px; }
 
 /* The one thing on the sheet that gives way on a short screen: it scrolls. */
-#sheet > #pick-list { flex-shrink: 1; min-height: 60px; }
+#sheet > #pick-list { margin-top: 6px; flex-shrink: 1; min-height: 60px; }
 .module { min-height: 58px; padding: 8px 0; align-items: stretch; justify-content: center; border-bottom-width: 1px; border-color: rgba(214, 178, 122, 0.24); }
 .module-head { flex-direction: row; justify-content: space-between; }
-.module-name { font-size: 16px; color: rgb(240, 243, 236); }
+.module-name { font-size: 16px; color: rgb(255, 206, 134); }
 .module-cost { font-size: 13px; color: rgb(255, 190, 98); }
 .module-text { font-size: 13px; color: rgb(200, 211, 203); margin-top: 1px; white-space: normal; -unity-text-align: upper-left; }
 
@@ -91,8 +94,8 @@
 .wide .card { width: 680px; padding-left: 64px; padding-right: 64px; }
 .title { font-size: 28px; -unity-font-definition: url("../Fonts/Marcellus-Regular.ttf"); color: rgb(240, 243, 236); white-space: normal; flex-shrink: 0; }
 .card > .rule { flex-shrink: 0; margin-top: 9px; margin-bottom: 13px; }
-.speaker { font-size: 13px; color: rgb(186, 199, 190); }
-.speech { font-size: 18px; color: rgb(244, 246, 240); margin: 1px 0 13px 0; white-space: normal; }
+.speaker { font-size: 13px; color: rgb(186, 199, 190); padding-left: 12px; border-left-width: 2px; border-color: rgba(156, 205, 198, 0.55); }
+.speech { font-size: 18px; color: rgb(244, 246, 240); margin: 0 0 13px 0; padding-left: 12px; border-left-width: 2px; border-color: rgba(156, 205, 198, 0.55); white-space: normal; }
 .body { font-size: 15px; color: rgb(222, 229, 222); margin: 0 0 12px 0; white-space: normal; }
 .note { font-size: 13px; color: rgb(186, 199, 190); margin: 0 0 14px 0; white-space: normal; }
 .card > .primary { max-width: none; flex-grow: 0; flex-basis: auto; margin-left: 0; flex-shrink: 0; }
@@ -101,8 +104,34 @@
 .choice-label { font-size: 17px; color: rgb(255, 206, 134); white-space: normal; -unity-text-align: upper-left; }
 .choice-detail { font-size: 14px; color: rgb(200, 211, 203); margin-top: 1px; white-space: normal; -unity-text-align: upper-left; }
 
+/* Everything that can be pressed is a plate with an edge. Nothing else is. */
+.choice, .order, .module, .action, .title-choice { border-width: 1px; border-radius: 4px; border-color: rgba(255, 190, 98, 0.55); background-color: rgba(255, 190, 98, 0.11); }
+.contact { border-width: 1px; border-radius: 4px; margin: 0 2px; border-color: rgba(222, 229, 222, 0.30); background-color: rgba(222, 229, 222, 0.08); color: rgb(236, 241, 234); }
+.contact.selected { border-width: 1px; border-color: rgb(255, 190, 98); background-color: rgba(255, 190, 98, 0.26); color: rgb(255, 232, 196); }
+.contact.searched { border-color: rgb(255, 110, 78); }
+#contacts { margin-left: -2px; margin-right: -2px; }
+#contacts.many > .contact { margin-bottom: 4px; }
+.choice { margin-bottom: 8px; padding: 9px 36px 9px 14px; }
+.choice > .go { position: absolute; right: 16px; top: 50%; margin-top: -4px; width: 8px; height: 8px; rotate: 45deg; border-top-width: 2px; border-right-width: 2px; border-color: rgb(255, 190, 98); }
+.order { margin: 0 3px 6px 3px; padding: 6px 10px; }
+.module { margin-bottom: 6px; padding: 7px 12px; }
+.action { margin: 0 3px; }
+.quiet, #title-sound { margin-top: 8px; border-color: rgba(222, 229, 222, 0.30); background-color: rgba(222, 229, 222, 0.06); color: rgb(222, 229, 222); }
+.primary, #title-choices > .primary { border-color: rgb(255, 206, 134); background-color: rgb(218, 148, 58); }
+.card > .action { margin-left: 0; margin-right: 0; }
+.unity-button:hover { background-color: rgba(255, 190, 98, 0.20); }
+.unity-button:active { background-color: rgba(255, 190, 98, 0.42); }
+.primary:hover, #title-choices > .primary:hover { background-color: rgb(236, 168, 80); }
+.primary:active, #title-choices > .primary:active { background-color: rgb(255, 216, 150); }
+#mute { border-width: 0; }
+.deadly { border-color: rgb(255, 110, 78); background-color: rgba(255, 110, 78, 0.10); }
+.primary.deadly { background-color: rgb(150, 46, 28); }
+/* Not now: an empty outline, so it no longer asks to be pressed. */
+.blocked { background-color: rgba(0, 0, 0, 0); border-color: rgba(222, 229, 222, 0.45); }
+.blocked > .go { display: none; }
+
 /* Four answers or more: closer set, so a phone shows every one without scrolling. */
-.long .choice { min-height: 46px; padding: 5px 0; }
+.long .choice { min-height: 46px; padding: 4px 34px 4px 12px; margin-bottom: 5px; }
 .long .choice-label { font-size: 16px; }
 .long .choice-detail { font-size: 13px; margin-top: 0; }
 .long .speech { font-size: 16px; margin-bottom: 8px; }

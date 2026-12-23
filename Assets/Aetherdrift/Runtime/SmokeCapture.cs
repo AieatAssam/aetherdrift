@@ -29,16 +29,19 @@ namespace Aetherdrift
         static readonly string[] Endings = { "ghost", "apex", "broker", "judas" };
         string folder;
 
+        /// <summary>How the test was asked for. iOS does not hand a launch's options to the game, so there they come in AETHERDRIFT_ARGS.</summary>
+        static readonly string[] Line = Environment.GetCommandLineArgs().Concat((Environment.GetEnvironmentVariable("AETHERDRIFT_ARGS") ?? "").Split(' ')).ToArray();
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Early()
         {
-            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-smoke") < 0) return;
+            if (Array.IndexOf(Line, "-smoke") < 0) return;
             // With -disk the saving is real, in that folder: run it twice, once to begin and once to go on.
             if (Arg("-disk") is { } disk) { Directory.CreateDirectory(disk); SaveStore.Folder = disk; } else SaveStore.OnDisk = false;
             var go = new GameObject(Self); DontDestroyOnLoad(go); go.AddComponent<SmokeCapture>();
         }
 
-        static string Arg(string name) { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, name); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
+        static string Arg(string name) { var a = Line; int i = Array.IndexOf(a, name); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
 
         GameRoot Root => GameRoot.Instance;
         GameStateManager G => Root != null ? Root.Game : null;
@@ -50,6 +53,7 @@ namespace Aetherdrift
         void Awake()
         {
             folder = Arg("-smoke");
+            if (folder != null && !Path.IsPathRooted(folder)) folder = Path.Combine(Application.persistentDataPath, folder); // on a phone or tablet
             if (name != Self || folder == null) { Destroy(this); return; }
             Directory.CreateDirectory(folder);
             Application.runInBackground = true;
@@ -62,9 +66,22 @@ namespace Aetherdrift
 
         float alive;
 
+        float paceFrom, worst; int paceFrames, paceSlow;
+
+        /// <summary>How smoothly it runs, once a minute. Saving a picture costs a slow frame or two of its own.</summary>
+        void Pace()
+        {
+            Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            float d = Time.unscaledDeltaTime; paceFrames++; worst = Mathf.Max(worst, d); if (d > .034f) paceSlow++;
+            if (Time.unscaledTime - paceFrom < 60f) return;
+            Debug.Log($"SMOKE pace {paceFrames / (Time.unscaledTime - paceFrom):F1} frames a second, {paceSlow} of {paceFrames} slow, worst {worst * 1000f:F0} ms, {Screen.width}x{Screen.height}");
+            paceFrom = Time.unscaledTime; paceFrames = paceSlow = 0; worst = 0;
+        }
+
         /// <summary>An error inside the game can end the script without a word. Then stop, and say so, rather than sit there.</summary>
         void Update()
         {
+            Pace();
             if (Time.realtimeSinceStartup - alive < 400f) return;
             Expect("the script went on to its end", false); Debug.Log("SMOKE stopped early"); enabled = false; Application.Quit();
         }
@@ -101,7 +118,7 @@ namespace Aetherdrift
                 if (Arg("-chapter") is { } from)
                 {
                     int n = int.Parse(from);
-                    yield return Run(n, ending, Array.IndexOf(Environment.GetCommandLineArgs(), "-one") >= 0 ? n : 4);
+                    yield return Run(n, ending, Array.IndexOf(Line, "-one") >= 0 ? n : 4);
                 }
                 else yield return Everything(ending);
                 if (finger != null) InputSystem.RemoveDevice(finger);

@@ -63,6 +63,8 @@ namespace Aetherdrift
             contactCells = new Cells(this, contacts, "contact", false); actionCells = new Cells(this, actionRow, "action", false, endTurn);
             specialCells = new Cells(this, special, "order", true); pickCells = new Cells(this, pickList, "module", true); choiceCells = new Cells(this, choices, "choice", true);
             BindScreens();
+            root.RegisterCallback<PointerDownEvent>(_ => uiPressed = Time.frameCount, TrickleDown.TrickleDown);
+            root.RegisterCallback<PointerUpEvent>(_ => uiPressed = Time.frameCount, TrickleDown.TrickleDown);
             foreach (var e in new[] { sheet, subtitle, card.Q<VisualElement>(className: "card"), end.Q<VisualElement>(className: "card"), pickList, titles, naming }) e.AddToClassList("fade");
             foreach (var e in new VisualElement[] { sweep, log, nodeInfo }) { e.AddToClassList("fade"); e.AddToClassList("still"); }
             root.Query(className: "fade").ForEach(e => Show(e, e.ClassListContains("card"))); // nothing is up until Refresh says so
@@ -295,7 +297,7 @@ namespace Aetherdrift
             counters[2].Set(s.Isotopes, snapNumbers); counters[3].Set(s.Alloy, snapNumbers); snapNumbers = false;
             // The Apex wants her loud; everywhere else it is a warning.
             signature.EnableInClassList("loud", s.Signature >= 65f && !(Game.Finale is ApexChapter));
-            orders.text = $"<color=#FFC470>Roe</color>  {Game.Orders}";
+            orders.text = $"<color=#9CCDC6>Roe</color>  {Game.Orders}";
             Show(orders, Game.Orders != "" && Game.PendingEvent == null && open == List.None);
             mute.MarkDirtyRepaint();
             sweep.text = SweepText(); Reveal(sweep, sweep.text != "");
@@ -347,6 +349,7 @@ namespace Aetherdrift
                     Add(head, "label", "module-name"); Add(head, "cost", "module-cost"); Add(b, "detail", "module-text");
                 }
                 else { Add(b, "label", style + "-label"); Add(b, "detail", style + "-detail"); }
+                if (style == "choice") { var go = new VisualElement { pickingMode = PickingMode.Ignore }; go.AddToClassList("go"); b.Add(go); }
                 return b;
             }
             string NameOf(string key) => style == "contact" ? "contact-" + key : style == "choice" ? "choice-" + key : key;
@@ -447,8 +450,15 @@ namespace Aetherdrift
             }
         }
 
+        int uiPressed = -9;
+
+        /// <summary>
+        /// Also true just after a button was pressed: when a frame runs long, the press can reach the camera only after the panel
+        /// has moved from under it, and it must not then count as a press on the scene behind.
+        /// </summary>
         public bool IsPointerOverUI(Vector2 screen)
         {
+            if (Time.frameCount - uiPressed <= 3) return true;
             if (root?.panel == null) return false;
             var at = RuntimePanelUtils.ScreenToPanel(root.panel, new Vector2(screen.x, Screen.height - screen.y));
             return root.panel.Pick(at) != null;

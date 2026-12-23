@@ -817,8 +817,23 @@ namespace Aetherdrift.EditorTools
         public static void BuildMac() => Build(BuildTarget.StandaloneOSX, "Builds/macOS/Aetherdrift.app");
         public static void BuildIOS() => Build(BuildTarget.iOS, "Builds/iOS");
 
+        /// <summary>One picture, from which Unity makes every size each platform asks for.</summary>
+        static void SetIcon()
+        {
+            const string path = "Assets/Aetherdrift/Icon/AppIcon.png";
+            var import = (TextureImporter)AssetImporter.GetAtPath(path);
+            if (import.textureCompression != TextureImporterCompression.Uncompressed || import.mipmapEnabled)
+            {
+                import.textureCompression = TextureImporterCompression.Uncompressed; import.mipmapEnabled = false; import.alphaSource = TextureImporterAlphaSource.None;
+                import.npotScale = TextureImporterNPOTScale.None; import.maxTextureSize = 1024; import.SaveAndReimport();
+            }
+            PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { AssetDatabase.LoadAssetAtPath<Texture2D>(path) }, IconKind.Any);
+            AssetDatabase.SaveAssets();
+        }
+
         static void Build(BuildTarget target, string path)
         {
+            SetIcon();
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
