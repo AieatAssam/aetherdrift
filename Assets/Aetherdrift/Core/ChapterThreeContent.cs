@@ -132,7 +132,7 @@ namespace Aetherdrift.Core
                 new ChapterEventDef
                 {
                     Id = ListEvent, Title = "Roe's List", MinTurn = 7, Lines = Of(Say("ch3_list")),
-                    Notes = Of(new TextDef("She has kept it for six years: every ship that called for help while Earth fell, and got no answer."), new TextDef("The boat Dace lost, covering you, is on it now.", Not(Flags.CinderAbandoned)), new TextDef("The Marguerite is on it too, in newer ink.", If(Flags.StayedSilent)), new TextDef("The Marguerite's passenger list is folded inside it.", If(Flags.Answered)),
+                    Notes = Of(new TextDef("She has kept it for six years: the ships that called for help while Earth fell, and got no answer."), new TextDef("The boat Dace lost, covering you, is on it now.", Not(Flags.CinderAbandoned)), new TextDef("The Marguerite is on it too, in newer ink.", If(Flags.StayedSilent)), new TextDef("The Marguerite's passenger list is folded inside it.", If(Flags.Answered)),
                         new TextDef("There is a space left at the end.", If(Flags.GuildWarned))),
                     Choices = Of(
                         new EventChoiceDef { Label = "Read the names aloud", Detail = "Signature {noise}. One fewer action next turn.", NextTurnActionDelta = -1, NoiseDelta = -18, SetFlag = Flags.NamesRead, Lines = Of(Say("ch3_list_read")) },

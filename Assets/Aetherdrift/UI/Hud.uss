@@ -150,9 +150,9 @@
 #title-name { margin-top: 38%; font-size: 40px; letter-spacing: 7px; -unity-font-definition: url("../Fonts/Marcellus-Regular.ttf"); color: rgb(240, 243, 236); text-shadow: 0 0 22px rgba(0, 0, 0, 0.9); }
 .wide #title-name { margin-top: 11%; font-size: 66px; letter-spacing: 16px; }
 #title-choices { width: 100%; max-width: 380px; margin-bottom: 44px; }
-.title-choice { min-height: 60px; margin-top: 8px; font-size: 18px; max-width: none; flex-grow: 0; border-bottom-width: 1px; border-color: rgba(214, 178, 122, 0.30); }
+.title-choice { min-height: 60px; margin-top: 8px; font-size: 18px; max-width: none; flex-grow: 0; }
 #title-choices > .primary { margin-left: 0; flex-grow: 0; }
-#title-sound { min-height: 46px; font-size: 14px; color: rgb(200, 211, 203); border-bottom-width: 0; }
+#title-sound { min-height: 46px; font-size: 14px; }
 #chapter-layer { background-color: rgba(0, 0, 0, 0.12); justify-content: center; padding: 0 28px; }
 #chapter-number { font-size: 15px; color: rgb(255, 190, 98); letter-spacing: 3px; }
 #chapter-title { margin-top: 8px; font-size: 38px; -unity-font-definition: url("../Fonts/Marcellus-Regular.ttf"); color: rgb(240, 243, 236); white-space: normal; -unity-text-align: middle-center; }
