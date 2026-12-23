@@ -46,9 +46,12 @@ float3 AD_Outline(float3 positionWS, float3 n, float3 view, float ao, float tone
     float graze = 1.0 - saturate(dot(n, view)), up = n.y * 0.5 + 0.5; graze *= graze * graze;
     float3 light = _VesperFill.rgb * ((0.45 + 0.55 * up) * (0.55 + 0.9 * tone) * 1.35 + graze * 9.0 * up + edge * (0.8 + 2.2 * up * up));
     float3 to = _VesperLamp.xyz - positionWS; float facing = dot(n, to) * rsqrt(max(dot(to, to), 1e-4));
-    light += float3(0.60, 0.79, 1.0) * _VesperLamp.w * (graze * 1.5 * smoothstep(-0.35, 0.55, facing) + saturate(facing) * (0.20 + 0.20 * tone + 0.75 * edge));
+    // Edges narrower than a pixel take the light of what is around them, and a blaze is held below what the screen can average: past that it sparkles.
+    float3 bend = fwidth(n); float calm = 1.0 / (1.0 + 1.6 * dot(bend, bend));
+    light += float3(0.60, 0.79, 1.0) * _VesperLamp.w * calm * (graze * 1.5 * smoothstep(-0.35, 0.55, facing) + saturate(facing) * (0.20 + 0.20 * tone + 0.75 * edge));
     // Her keel blades hang against nothing: a plain body just above the sky, and the pale strip down each leading edge.
     if (p.y < -0.75) light += _VesperFill.rgb * (painted ? min(22.0, 0.28 / max(_VesperFill.b, 1e-4)) : 1.6);
+    light /= 1.0 + 0.8 * max(0.0, max(light.r, max(light.g, light.b)) - 0.35);
     return light * (0.50 + 0.50 * ao) * hers;
 }
 
@@ -153,7 +156,7 @@ void Hull_float(float3 positionOS, float3 positionWS, float3 normalWS, float3 vi
     // Specular antialiasing: detail lost to mips (short normals) and curvature inside the pixel both become roughness.
     float a2 = 1.0 - s; a2 *= a2; a2 *= a2;
     float3 dnx = ddx(normal), dny = ddy(normal);
-    float lost = (1.0 - saturate(len)) * 1.3 * surface.z + min(0.5 * (dot(dnx, dnx) + dot(dny, dny)), 0.22);
+    float lost = (1.0 - saturate(len)) * 1.3 * surface.z + min(1.2 * (dot(dnx, dnx) + dot(dny, dny)), 0.50);
     smoothness = 1.0 - sqrt(sqrt(saturate(a2 + lost)));
     occlusion = ao * lerp(1.0, m.a, surface.z);
 

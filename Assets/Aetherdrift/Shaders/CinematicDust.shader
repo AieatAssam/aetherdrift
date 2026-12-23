@@ -18,6 +18,7 @@ Shader "Aetherdrift/Cinematic/Dust"
             float4 _EndDrift;    // xyz how far the dust has drifted, w brightness
             float4 _EndPass;     // xyz the way it goes, w how far the front has come along it
             float4 _EndPass2;    // x how far it carries the dust, y how deep the front is, z a push outwards from _EndLamp, w a share of light it takes
+            float4 _EndDisc;     // xyz a planet, w its radius. A bright grain in front of its dark side reads as a star shining through it
             struct A { float3 p : POSITION; float4 look : TEXCOORD0; };      // home -1..1; xy corner, z random, w random
             struct V { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float3 c : TEXCOORD1; };
             V vert(A v)
@@ -29,8 +30,9 @@ Shader "Aetherdrift/Cinematic/Dust"
                 float dist = length(w - eye); o.pos = TransformWorldToHClip(w); float up = _ScreenParams.y / 1080.0; if (_ScreenParams.y > _ScreenParams.x) up = _ScreenParams.x / 900.0 * 1.15;
                 float size = _Size * (0.4 + 1.6 * v.look.z * v.look.z * v.look.z), seen = size * abs(UNITY_MATRIX_P[1][1]) * _ScreenParams.y * 0.5 / max(o.pos.w, 0.01), px = max(seen, 0.95 * up); px = min(px, 5.0 * up);
                 float3 D = (w - eye) / max(dist, 1e-3); float mu = dot(D, _CineSun.xyz), ahead = 0.25 + 2.2 * pow(saturate(mu), 6.0) + 0.35 * pow(saturate(-mu), 2.0);      // dust shows best against the light
+                float shown = 1.0; if (_EndDisc.w > 0.0) { float3 E = _EndDisc.xyz - eye; float le = length(E); shown = smoothstep(0.99, 1.02, length(D - E / le * dot(D, E) / le) * le / _EndDisc.w); if (dot(D, E) < 0.0) shown = 1.0; }
                 float dark = 1.0 - _EndPass2.w * k * (1.0 - smoothstep(1.0, 2.6, (_EndPass.w - far) / max(_EndPass2.y, 0.01)));
-                o.c = (_CineSunColor.rgb * ahead * EndSunlit(w) * 0.10 + _CineAmbient.rgb * 0.6 + _CineFillColor.rgb * 0.02 + _EndLampColor.rgb * _EndLamp.w * 1.3 / (d2 + _EndLampColor.w)) * _Gain * _EndDrift.w * edge * dark * smoothstep(_Box * 0.012, _Box * 0.05, dist) * saturate(seen / px * 1.5 + 0.06) * (0.4 + v.look.w);
+                o.c = (_CineSunColor.rgb * ahead * EndSunlit(w) * 0.10 + _CineAmbient.rgb * 0.6 + _CineFillColor.rgb * 0.02 + _EndLampColor.rgb * _EndLamp.w * 1.3 / (d2 + _EndLampColor.w)) * _Gain * _EndDrift.w * edge * dark * shown * smoothstep(_Box * 0.012, _Box * 0.05, dist) * saturate(seen / px * 1.5 + 0.06) * (0.4 + v.look.w);
                 o.pos.xy += v.look.xy * px * 2.0 / _ScreenParams.xy * o.pos.w; o.uv = v.look.xy; if (o.pos.w < 0.02 || max(o.c.r, o.c.b) < 0.0004) o.pos = float4(2, 2, 2, 1);
                 return o;
             }

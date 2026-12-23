@@ -24,8 +24,9 @@ Shader "Aetherdrift/Cinematic/Sky"
                 else { side = d.y > 0.0 ? 4 : 5; uv = float2(d.x, d.y > 0.0 ? -d.z : d.z) / a.y; }
                 uv = uv * 0.5 + 0.5; return side;
             }
-            float3 Galaxy(float3 d) { float2 uv; int s = Side(d, uv); [branch] if (s == 0) return FACE(_GFront); [branch] if (s == 1) return FACE(_GBack); [branch] if (s == 2) return FACE(_GLeft); [branch] if (s == 3) return FACE(_GRight); [branch] if (s == 4) return FACE(_GUp); return FACE(_GDown); }
-            float3 Gas(float3 d) { float2 uv; int s = Side(d, uv); [branch] if (s == 0) return FACE(_NFront); [branch] if (s == 1) return FACE(_NBack); [branch] if (s == 2) return FACE(_NLeft); [branch] if (s == 3) return FACE(_NRight); [branch] if (s == 4) return FACE(_NUp); return FACE(_NDown); }
+            // One way out of each: with a return per face, some faces can come out black (see CinematicEndSky).
+            float3 Galaxy(float3 d) { float2 uv; int s = Side(d, uv); float3 c; [branch] if (s == 0) c = FACE(_GFront); else [branch] if (s == 1) c = FACE(_GBack); else [branch] if (s == 2) c = FACE(_GLeft); else [branch] if (s == 3) c = FACE(_GRight); else [branch] if (s == 4) c = FACE(_GUp); else c = FACE(_GDown); return c; }
+            float3 Gas(float3 d) { float2 uv; int s = Side(d, uv); float3 c; [branch] if (s == 0) c = FACE(_NFront); else [branch] if (s == 1) c = FACE(_NBack); else [branch] if (s == 2) c = FACE(_NLeft); else [branch] if (s == 3) c = FACE(_NRight); else [branch] if (s == 4) c = FACE(_NUp); else c = FACE(_NDown); return c; }
             struct V { float4 pos : SV_POSITION; float3 d : TEXCOORD0; };
             V vert(float4 p : POSITION) { V o; o.pos = TransformObjectToHClip(p.xyz); o.d = p.xyz; return o; }
             float4 frag(V i) : SV_Target

@@ -40,13 +40,21 @@ Shader "Aetherdrift/Cinematic/EndEarth"
 
                 [branch] if (torn < 1.0)
                 {
-                    float3 T = L - d * nl0; T /= max(length(T), 1e-4); float slant = 0.0042 / max(nl0 + 0.05, 0.12), cover = colour.a, day = smoothstep(-0.05, 0.20, nl0), sea = 1.0 - form.a; float3 sun = _SunColor.rgb * lerp(float3(1.0, 0.45, 0.20), 1.0, smoothstep(-0.02, 0.26, nl0)) * day;
-                    float toward = SAMPLE_TEXTURE2D(_Colour, sampler_Colour, At(normalize(d + T * 0.0045))).a, over = 0.5 * SAMPLE_TEXTURE2D(_Colour, sampler_Colour, At(normalize(d + T * slant * 0.85))).a + 0.5 * SAMPLE_TEXTURE2D(_Colour, sampler_Colour, At(normalize(d + T * slant * 1.3))).a;
+                    // Up close the map is coarser than the picture: its cloud is pulled apart and frayed by grain, or it would lie there as smears.
+                    float3 c = d; float fray = 0.0, heap = 1.0;
+                    [branch] if (_Near > 0.0)
+                    {
+                        float4 g1 = ROCK(i.o * 14.0, d), g2 = ROCK(i.o * 47.0, d), g3 = ROCK(i.o * 170.0, d);
+                        c = normalize(d + _Near * (0.0075 * (float3(g1.r, g1.g, g2.r) - 0.5) + 0.0030 * (float3(g2.g, g3.r, g2.r) - 0.5)));
+                        fray = _Near * ((g1.g - 0.5) * 0.9 + (g2.r - 0.5) * 0.9 + (g3.r - 0.5) * 0.7); colour.a = SAMPLE_TEXTURE2D(_Colour, sampler_Colour, At(c)).a; heap = lerp(1.0, clamp(0.25 + 1.5 * smoothstep(0.25, 0.75, g1.r * 0.45 + g2.g * 0.35 + g3.g * 0.20) , 0.3, 1.75), _Near);
+                    }
+                    float3 T = L - d * nl0; T /= max(length(T), 1e-4); float slant = 0.0042 / max(nl0 + 0.05, 0.12), cover = saturate(colour.a + fray * smoothstep(0.02, 0.30, colour.a) * smoothstep(1.25, 0.55, colour.a)), day = smoothstep(-0.05, 0.20, nl0), sea = 1.0 - form.a; float3 sun = _SunColor.rgb * lerp(float3(1.0, 0.45, 0.20), 1.0, smoothstep(-0.02, 0.26, nl0)) * day;
+                    float toward = SAMPLE_TEXTURE2D(_Colour, sampler_Colour, At(normalize(c + T * 0.0045))).a, over = 0.5 * SAMPLE_TEXTURE2D(_Colour, sampler_Colour, At(normalize(c + T * slant * 0.85))).a + 0.5 * SAMPLE_TEXTURE2D(_Colour, sampler_Colour, At(normalize(c + T * slant * 1.3))).a;
                     float3 skin = albedo * sun * saturate(dot(N, L) + rise * smoothstep(0.0, 0.15, nl0)) * (1.0 - 0.80 * over), h = normalize(L + V); float shine = saturate(dot(N, h)); skin += sea * sun * (pow(shine, 38.0) * 0.085 + pow(shine, 9.0) * 0.014) * (1.0 - over);
                     float2 q = RuinPlane(d); float away = length(q); float2 cuv = q / RUIN_CRACK_REACH * 0.5 + 0.5, crack = any(abs(cuv - 0.5) > 0.499) ? float2(1, 0) : SAMPLE_TEXTURE2D(_Cracks, sampler_Cracks, cuv).rg;
                     float dist = max(0.0, crack.r * RUIN_CRACK_FAR + (grain.g - 0.5) * 0.0005), strong = crack.g, wide = 0.0006 + 0.0022 * strong, px = max(fwidth(crack.r) * RUIN_CRACK_FAR, 1e-5), open = strong > 0.01 ? smoothstep(wide + px, max(0.0, wide * 0.35 - px), dist) * saturate(wide / px) : 0.0;
                     skin += float3(1.0, 0.20, 0.035) * strong * smoothstep(1.35, 0.95, away) * (open * smoothstep(0.35, 0.75, SAMPLE_TEXTURE2D(_Rock, sampler_Rock, q * 1.3).r) * 0.45 + exp(-dist / 0.004) * 0.012) * _Heat;
-                    float shape = saturate(0.62 + (cover - toward) * 1.5), dirty = saturate(smoothstep(1.7, 0.9, away) + 0.25); float3 white = lerp(float3(0.43, 0.445, 0.465), float3(0.200, 0.180, 0.163), dirty); skin = lerp(skin, white * sun * shape * saturate(nl0 * 1.05 + 0.08), smoothstep(0.03, 0.75, cover) * 0.93);
+                    float shape = saturate(0.62 + (cover - toward) * 1.5), dirty = saturate(smoothstep(1.7, 0.9, away) + 0.25); float3 white = lerp(float3(0.43, 0.445, 0.465), float3(0.200, 0.180, 0.163), dirty); skin = lerp(skin, white * sun * shape * heap * saturate(nl0 * 1.05 + 0.08), smoothstep(0.03, lerp(0.75, 1.05, _Near), cover) * 0.93);
                     col = skin + float3(0.0010, 0.0015, 0.0024) * (0.5 + cover);
                 }
                 [branch] if (torn > 0.0)

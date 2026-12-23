@@ -66,13 +66,13 @@ namespace Aetherdrift
 
         float alive;
 
-        float paceFrom, worst; int paceFrames, paceSlow;
+        float paceFrom, worst; int paceFrames, paceSlow; double wallBefore; readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
 
         /// <summary>How smoothly it runs, once a minute. Saving a picture costs a slow frame or two of its own.</summary>
         void Pace()
         {
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
-            float d = Time.unscaledDeltaTime; paceFrames++; worst = Mathf.Max(worst, d); if (d > .034f) paceSlow++;
+            float d = Time.unscaledDeltaTime; double wall = clock.Elapsed.TotalSeconds; if (d > 1f || wall - wallBefore > 1.0) Debug.Log($"SMOKE long frame {Time.frameCount}: {d * 1000f:F0} ms by the game's clock, {(wall - wallBefore) * 1000.0:F0} ms by the wall"); wallBefore = wall; paceFrames++; worst = Mathf.Max(worst, d); if (d > .034f) paceSlow++;
             if (Time.unscaledTime - paceFrom < 60f) return;
             Debug.Log($"SMOKE pace {paceFrames / (Time.unscaledTime - paceFrom):F1} frames a second, {paceSlow} of {paceFrames} slow, worst {worst * 1000f:F0} ms, {Screen.width}x{Screen.height}");
             paceFrom = Time.unscaledTime; paceFrames = paceSlow = 0; worst = 0;
@@ -111,7 +111,7 @@ namespace Aetherdrift
                 for (float t = 0; G == null && t < 60f; t += Time.unscaledDeltaTime) yield return null;
                 finger = Screen.height > Screen.width ? InputSystem.AddDevice<Touchscreen>() : null;
                 mouse = finger == null ? InputSystem.AddDevice<Mouse>() : null;
-                if (Arg("-strip") != null) { yield return Strips(); continue; }
+                if (Arg("-strip") == "lantern") StartCoroutine(LanternStrip()); else if (Arg("-strip") != null) { yield return Strips(); continue; }
                 if (Arg("-saves") != null) { yield return Saves(); continue; }
                 if (Arg("-disk") is { } disk) { yield return RealSaves(disk); continue; }
                 int ending = Mathf.Max(0, Array.IndexOf(Endings, (Arg("-ending") ?? "ghost").ToLowerInvariant()));
@@ -433,6 +433,19 @@ namespace Aetherdrift
             yield return new WaitForSeconds(1.5f); yield return Press("contact-" + C.OtherArk); yield return new WaitForSeconds(2f); yield return Shot("other_ark");
         }
 
+        bool filming;      // presses wait
+
+        /// <summary>Consecutive frames while the Lantern burns, which is when her edges are likeliest to sparkle. Runs beside an ordinary Apex voyage.</summary>
+        IEnumerator LanternStrip()
+        {
+            while (SceneHooks.LanternGlow > 0f) yield return null;      // left over from the size before
+            while (SceneHooks.LanternGlow < .4f || G == null || G.PendingEvent != null || Seen("subtitle")) yield return null;
+            filming = true; yield return new WaitForSeconds(9f);        // the camera settles, and she stops talking
+            string into = Path.Combine(folder, "lantern"); Directory.CreateDirectory(into); Time.captureFramerate = 60;
+            for (int i = 0; i < 40; i++) { yield return new WaitForEndOfFrame(); var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(into, $"{i:00}.png"), t.EncodeToPNG()); Destroy(t); alive = Time.realtimeSinceStartup; }
+            Time.captureFramerate = 0; filming = false;
+        }
+
         /// <summary>Consecutive frames of every chapter at a steady sixtieth of a second: at rest, then under way. For finding flicker.</summary>
         IEnumerator Strips()
         {
@@ -521,6 +534,7 @@ namespace Aetherdrift
         /// <summary>Presses a button where it is drawn. Fails if it is missing, covered, or slow to look pressed.</summary>
         IEnumerator Press(string name)
         {
+            while (filming) yield return null;
             alive = Time.realtimeSinceStartup;
             var ui = Ui;
             for (int i = 0; i < 14; i++) yield return null; // a card ignores presses until it has been seen

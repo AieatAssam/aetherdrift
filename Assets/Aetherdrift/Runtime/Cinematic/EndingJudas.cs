@@ -15,10 +15,10 @@ namespace Aetherdrift.Cinematic
         public override bool Needs(int shot, string set) => set == "Stern" || set == "Sky" || set == "Field" || set == Sold;
         string Sold => Facts.Betrayed == "cinder" ? "Cinder" : Facts.Betrayed == "choir" ? "Choir" : "Guild";
 
-        EndingShip stern, heart; EndingShip[] hulls; Quaternion[] turns; Transform fleet, field; Renderer glare, core;
+        EndingShip stern, heart; EndingShip[] hulls; Quaternion[] turns; Transform fleet, field, earth; Vector3 earthAt; Renderer glare, core;
         protected override void Bound()
         {
-            stern = Ship("Stern", "Vesper"); fleet = Root(Sold); field = Root("Field"); heart = Ship("Field", "Heart"); hulls = fleet.GetComponentsInChildren<EndingShip>(true); turns = new Quaternion[hulls.Length];
+            stern = Ship("Stern", "Vesper"); fleet = Root(Sold); field = Root("Field"); earth = Root("Sky").Find("Earth"); earthAt = earth.localPosition; heart = Ship("Field", "Heart"); hulls = fleet.GetComponentsInChildren<EndingShip>(true); turns = new Quaternion[hulls.Length];
             for (int i = 0; i < hulls.Length; i++) turns[i] = Quaternion.Euler(0, Mathf.Lerp(-34, 34, Mathf.Repeat(hulls[i].Seed * 5.17f, 1)), 0);
             glare = Root("Field").Find("Heart glare").GetComponent<Renderer>(); core = Root("Field").Find("Heart core").GetComponent<Renderer>();
         }
@@ -40,9 +40,11 @@ namespace Aetherdrift.Cinematic
 
         public override void Stage(int shot, float t, ref EndingLook l)
         {
-            float away = Away(t), call = Awake(t); fleet.localPosition = field.localPosition = V(0, 1.2f, 1 - away); bool stopped = t >= Stop;
+            // Upright the picture is narrow: the Earth comes in under them, so that when they stop there is still a world in it.
+            earth.localPosition = Tall ? V(84, -214, -880) : earthAt; l.Disc = earth; float away = Away(t), call = Awake(t); fleet.localPosition = field.localPosition = V(Tall ? .075f * away * Smooth(14, 30, t) : 0, 1.2f, 1 - away);     // upright they pass clear of our spire
+             bool stopped = t >= Stop;
             l.SkyTurn = SkyFrom(V(.62f, .47f, -1f), V(-.4f, .9f, .1f)); l.Galaxy = .34f; l.RichAt = V(.06f, .06f, -1f); l.Rich = 1; l.MendAt = V(-.0104f, .015f, -1f); l.HideAt = V(-.1296f, .028f, -1f); l.Hide = .012f; l.Stars = 1.05f; l.Ambient = V(.30f, .30f, .36f) * .20f; float cold = Smooth(17f, 34f, t);
-            l.Sun = SunFrom; l.SunColor = V(1f, .86f, .70f) * Mathf.Lerp(3.2f, 4f, cold); l.Fill = V(-.5f, .4f, .6f); l.Wrap = .4f; l.FillColor = Vector3.Lerp(V(1f, .60f, .30f) * 1.8f, V(.55f, .60f, .75f) * .7f, cold);
+            l.Sun = SunFrom; l.SunColor = V(1f, .86f, .70f) * Mathf.Lerp(3.2f, 4f, cold); l.Fill = V(-.5f, .4f, .6f); l.Wrap = .4f; l.FillColor = Vector3.Lerp(V(1f, .60f, .30f) * 1.8f, V(.55f, .60f, .75f) * 1.5f, cold);
             // The Moon's shadow crosses them while they call: hours have gone by.
             l.UmbraWay = V(1f, .15f, .10f); l.UmbraSoft = 22; l.UmbraAt = Mathf.Lerp(-70, 110, Smooth(26, 47, t)) + -away * .10f;
             l.LampAt = field.position + HeartAt; l.LampColor = V(.70f, .86f, 1f); l.Lamp = call * Mathf.Lerp(80f, 26f, Smooth(24, 40, t)); l.LampSoft = 1.2f;
@@ -54,13 +56,14 @@ namespace Aetherdrift.Cinematic
             stern.Lit = 0; stern.Shade = Mathf.Lerp(.75f, .34f, Smooth(12f, 32f, t)); stern.KinFrom = V(-.7f, .1f, -.7f).normalized; stern.Kin = V(1f, .56f, .24f) * 3.5f * (1 - cold); stern.NearColor = Color.black; stern.LampOn = 0; stern.Throat = 0; l.Shape = 0;
             // Nobody is left to light her. When the stars come back they give her spire an edge.
             if (stopped) { float back = Smooth(53.2f, 60f, t); l.Shape = back; l.Fill = V(-.6f, .55f, -.35f); l.FillColor = V(.46f, .54f, .74f) * Mathf.Lerp(.7f, 34f, back); }
+            if (!stopped) { l.QuietAt = fleet.position - V(0, 0, 4) - D.Main.transform.position; l.Quiet = .20f * Smooth(14, 27, t); }
             bool choir = Sold == "Choir", torches = Sold == "Cinder";
             for (int i = 0; i < hulls.Length; i++)
             {
                 var s = hulls[i]; float r = Mathf.Repeat(s.Seed * 7.31f, 1), off = i == hulls.Length - 1 ? Stop : Mathf.Lerp(44.2f, 51.2f, Mathf.Pow((Order(i) + .5f) / hulls.Length, .8f)), v = t < off ? 1 : 0;
                 // One of them dips a lamp and lifts it, as if somebody waved.
                 if (i == 0) v *= 1 - .9f * Smooth(10.6f, 11.0f, t) * (1 - Smooth(11.3f, 11.7f, t)); 
-                s.LampOn = 1; s.LampOff = 0; s.LampGain = v * (choir ? 2.4f : 1f) * Mathf.Lerp(1.5f, 4.5f, Smooth(20, 160, away)); s.Lit = .9f; s.Bright = v * Mathf.Lerp(3.2f, 1.6f, cold); s.Heat = 1; s.KinFrom = (V(.4f, .8f, -5.5f) + V(0, 0, 3.5f * (1 - cold)) - s.transform.localPosition).normalized; s.Kin = V(1f, .57f, .25f) * Mathf.Lerp(choir ? 4.2f : 2.6f, .5f, cold) * v; s.Throat = 0; if (!torches) s.Near = new Vector4(.2f, 1.0f, .5f, 1.0f); s.NearColor = (torches ? new Color(1f, .40f, .10f) * 2.6f : choir ? new Color(1f, .68f, .36f) * 2.0f : new Color(1f, .74f, .42f) * 2.2f) * v;
+                s.LampOn = 1; s.LampOff = 0; s.LampGain = v * (choir ? 2.4f : 1f) * Mathf.Lerp(1.5f, 4.5f, Smooth(20, 160, away)) * Mathf.Lerp(1, .6f, Smooth(14, 26, t)); s.Lit = .9f; s.Bright = v * Mathf.Lerp(3.2f, 1.6f, cold); s.Heat = 1; s.KinFrom = (V(.4f, .8f, -5.5f) + V(0, 0, 3.5f * (1 - cold)) - s.transform.localPosition).normalized; s.Kin = V(1f, .57f, .25f) * Mathf.Lerp(choir ? 4.2f : 2.6f, .5f, cold) * v; s.Throat = 0; if (!torches) s.Near = new Vector4(.2f, 1.0f, .5f, 1.0f); s.NearColor = (torches ? new Color(1f, .40f, .10f) * 2.6f : choir ? new Color(1f, .68f, .36f) * 2.0f : new Color(1f, .74f, .42f) * 2.2f) * v;
                 s.transform.localRotation = Rest(s, i) * Quaternion.Slerp(Quaternion.identity, turns[i], choir ? 0 : Ease(25.5f + r * 2f, 34f + r * 2, t));
             }
             if (stopped) l.Lamp = 0; if (field.gameObject.activeSelf == stopped) field.gameObject.SetActive(!stopped); if (fleet.gameObject.activeSelf == stopped) fleet.gameObject.SetActive(!stopped);

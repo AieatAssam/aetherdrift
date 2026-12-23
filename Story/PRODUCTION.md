@@ -45,3 +45,9 @@ The goal: every chapter of the brief, playable start to finish, each to a profes
 ## Films
 
 The four ending films use the same broken Earth as Chapter 4 (`Editor/EndEarth.cs`): its coasts, cloud, rock and broken edge are baked without light, then lit by each film's own Sun. `Aetherdrift/Rebuild Endings` rebuilds only the films; Rebuild Slice rebuilds everything, films included.
+
+Two traps, both met:
+- A shader function that returns early from several `[branch]`es, called again in a loop, came out black on all sides of the sky but one. Give it one way out.
+- Panels dim the picture in linear light: 88 % dark still leaves a bright dock at a third of what the eye sees. Behind text use 95 % and up.
+
+To film the Lantern at full blaze for flicker: `-smoke <folder> -chapter 4 -ending apex -one yes -strip lantern`.

@@ -16,6 +16,7 @@ Shader "Aetherdrift/Cinematic/EndStars"
             #include "CinematicEnding.hlsl"
             CBUFFER_START(UnityPerMaterial) float _Gain; CBUFFER_END
             float _EndCool;       // 1: no warm stars, so that the only warm points are lamps
+            float4 _EndQuiet;     // xyz a direction, w how wide: fewer and fainter stars behind ships whose lamps would be lost among them
             float4 _EndHide;      // xyz a direction, w how near: two bright stars that touch read as something with a length, so they are left out
             struct A { float3 p : POSITION; float4 tint : COLOR; float4 look : TEXCOORD0; float4 life : TEXCOORD1; };
             struct V { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float3 c : TEXCOORD1; float spike : TEXCOORD2; };
@@ -27,7 +28,7 @@ Shader "Aetherdrift/Cinematic/EndStars"
                 bright *= _CineSky.w * (1.0 + 0.08 * sin(_CineTime * (1.0 + v.life.z * 3.0) + v.life.z * 40.0));
                 o.spike = v.life.w > 5.5 ? 1.0 : 0.0; if (o.spike > 0.5) px *= 2.6;
                 o.pos.xy += v.look.xy * px * 2.0 / _ScreenParams.xy * o.pos.w; o.uv = v.look.xy;
-                if (o.pos.w > 0.0) bright *= EndSeen(normalize(d), 0.11); if (_EndHide.w > 0.0 && v.life.w > 1.9 && length(normalize(d) - _EndHide.xyz) < _EndHide.w) bright = 0.0; o.c = lerp(v.tint.rgb, dot(v.tint.rgb, 0.333) * float3(0.86, 0.96, 1.14), _EndCool) * bright; if (bright < 0.0005) o.pos = float4(2, 2, 2, 1);
+                if (o.pos.w > 0.0) bright *= EndSeen(normalize(d), 0.11); if (_EndQuiet.w > 0.0) bright *= lerp(0.22, 1.0, smoothstep(0.45, 1.0, length(normalize(d) - _EndQuiet.xyz) / _EndQuiet.w)); if (_EndHide.w > 0.0 && v.life.w > 1.9 && length(normalize(d) - _EndHide.xyz) < _EndHide.w) bright = 0.0; o.c = lerp(v.tint.rgb, dot(v.tint.rgb, 0.333) * float3(0.86, 0.96, 1.14), _EndCool) * bright; if (bright < 0.0005) o.pos = float4(2, 2, 2, 1);
                 return o;
             }
             float4 frag(V i) : SV_Target

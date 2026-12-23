@@ -133,8 +133,11 @@ namespace Aetherdrift.Cinematic
 
         // Where the glide has come to: seconds and x, read as one smooth curve.
         static readonly float[] when = { 20, 22, 25.5f, 29, 32.5f, 36, 39.5f, 42.5f, 45.4f, 47, 48 }, x = { -176, -164, -141, -118, -97, -77, -56, -36, -14, -9, -9 };
-        static float Track(float t)
+        // Upright only one berth fits: stay with each until its lamps are out, then cross to the next from further off.
+        static readonly float[] whenTall = { 20, 22, 23.4f, 25.4f, 27, 31, 34.2f, 37.6f, 40.6f, 42.7f, 44.4f, 47, 48 }, xTall = { -166, -164, -160, -134, -117, -113, -80, -75, -43, -38, -14, -6, -6 };
+        static float Track(float t, bool tall)
         {
+            var when = tall ? whenTall : EndingBroker.when; var x = tall ? xTall : EndingBroker.x;
             int i = 0; while (i < when.Length - 2 && t >= when[i + 1]) i++; float M(int j) => j <= 0 || j >= when.Length - 1 ? 0 : (x[j + 1] - x[j - 1]) / (when[j + 1] - when[j - 1]);
             float h = when[i + 1] - when[i], u = Mathf.Clamp01((t - when[i]) / h), u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * x[i] + (u3 - 2 * u2 + u) * h * M(i) + (3 * u2 - 2 * u3) * x[i + 1] + (u3 - u2) * h * M(i + 1);
         }
@@ -154,7 +157,7 @@ var at = Glided(t); float aside = Mathf.Lerp(.50f, .20f, Ease(1, 14, t));
                 }
                 case 1:
                 {
-                    float at = Track(t), near = Mathf.Lerp(20, 15.5f, Smooth(22, 26, t)); return tall ? EndingPose.Along(V(at, 1.8f, -near - 7), V(.06f, .02f, 1), 50) : EndingPose.Along(V(at, 1.6f, -near), V(.10f, .015f, 1), 38);
+                    float at = Track(t, tall), near = Mathf.Lerp(20, 15.5f, Smooth(22, 26, t)), back = 8 + 14 * Smooth(23, 25, t) + 16 * (Smooth(30.6f, 32.6f, t) * (1 - Smooth(32.6f, 34.8f, t)) + Smooth(37.2f, 39.1f, t) * (1 - Smooth(39.1f, 41.0f, t))); return tall ? EndingPose.Along(V(at, 1.8f, -near - back), V(.03f, .02f, 1), 50) : EndingPose.Along(V(at, 1.6f, -near), V(.10f, .015f, 1), 38);
                 }
                 case 2: return tall ? EndingPose.Along(Vector3.zero, V(0, .05f, -1), 52) : EndingPose.Along(Vector3.zero, V(0, .02f, -1), 40);
                 case 3:

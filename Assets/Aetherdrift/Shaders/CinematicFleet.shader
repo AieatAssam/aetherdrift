@@ -52,6 +52,9 @@ Shader "Aetherdrift/Cinematic/Fleet"
                 Hull_float(i.o, i.w, TransformObjectToWorldNormal(i.no), V, float4(i.baked.rgb, 0), i.uv, i.extra, UnityBuildTexture2DStructNoScale(_DetailNormal), UnityBuildTexture2DStructNoScale(_DetailMask), UnityBuildTexture2DStructNoScale(_Micro),
                     _HullColor.rgb, _TrimColor.rgb, _PaintColor.rgb, 0, 0, 4.5, _DetailScale, _Gloss, base, N, metal, smooth, unused, occ);
                 float ao = i.baked.r, glow = i.baked.a, rough = max(1.0 - smooth, lerp(0.12, 0.34, _EndShape));
+                // Small in the frame, plating and thin bright rims are finer than a pixel and fall apart into loose points: they give way to her plain shape.
+                float grain = i.pos.w * 2.0 / max(abs(UNITY_MATRIX_P[1][1]) * _ScreenParams.y, 1.0), small = _EndShape > 0.0 && _Lamp < 0.5 ? smoothstep(0.008, 0.030, grain) : 0.0;
+                float3 G = normalize(TransformObjectToWorldNormal(i.no)); float bend = saturate(length(fwidth(G)) * 1.4) * step(0.001, _EndShape); N = normalize(lerp(N, G, small)); rough = max(rough, lerp(0.0, 0.75, max(small, bend * 0.8)));
                 base *= _Base; float3 albedo = base * (1.0 - metal), f0 = lerp(0.04, base, metal);
                 if (_Lamp > 0.5 && glow > 0.02) { float live = lerp(0.03, 1.0, saturate(_Glow * 4.0)); albedo *= live; f0 *= live; }      // the glass of a dead lamp does not catch the Sun
 
@@ -64,7 +67,7 @@ Shader "Aetherdrift/Cinematic/Fleet"
                 col += _CineFillColor.rgb * occ * edge * (albedo * wrap + f0 * wrap * 0.6 + fres * wrap * saturate(dot(_CineFill.xyz, -V) * 0.5 + 0.6) * 0.30 * ao);
                 col += _CineAmbient.rgb * occ * (albedo + f0) * (0.65 + 0.35 * N.y) + _CineAmbient.rgb * fres * 0.06 * ao;
                 // Where the ship is only a shape, her upper works keep a thin edge of earthlight: the spire has to stand against black sky.
-                float shape1 = _EndShape * step(_EndShape, 1.5); if (shape1 > 0.0) col += _CineFillColor.rgb * shape1 * ao * smoothstep(1.2, 2.6, i.o.y) * pow(1.0 - saturate(abs(dot(TransformObjectToWorldNormal(i.no), V))), 2.5) * smoothstep(-0.25, 0.6, dot(TransformObjectToWorldNormal(i.no), _CineFill.xyz)) * 0.26;
+                float shape1 = _EndShape * step(_EndShape, 1.5); if (shape1 > 0.0) col += _CineFillColor.rgb * shape1 * ao * smoothstep(1.2, 2.6, i.o.y) * (1.0 - 0.75 * bend) * pow(1.0 - saturate(abs(dot(TransformObjectToWorldNormal(i.no), V))), 2.5) * smoothstep(-0.25, 0.6, dot(TransformObjectToWorldNormal(i.no), _CineFill.xyz)) * 0.26;
                 // One lamp somewhere in the scene, and one this hull carries.
                 col += albedo * _Thru * _CineSunColor.rgb * EndSunlit(i.w) * saturate(-dot(N, _CineSun.xyz) * 0.8 + 0.2) * lerp(0.5, 1.0, occ);
                 // What the ships near her throw on her: a wide soft light from their side.

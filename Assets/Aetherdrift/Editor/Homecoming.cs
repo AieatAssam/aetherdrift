@@ -19,7 +19,7 @@ namespace Aetherdrift.EditorTools
         /// <summary>Six years on. She fills everything below the ship. We come in over the south: the Cape points at us, Madagascar lies this side of it, and north of them is the hole.</summary>
         static void HomeEarth(Transform sky)
         {
-            var home = Quaternion.Euler(43f, 22f, 0) * Vector3.forward * 360f; var facing = -home.normalized; var right = Vector3.Cross(Vector3.up, home).normalized;
+            var home = Quaternion.Euler(39.5f, 22f, 0) * Vector3.forward * 360f; var facing = -home.normalized; var right = Vector3.Cross(Vector3.up, home).normalized;
             // The same side is lit as on the Moon.
             var day = (look.ToSun * .55f + Vector3.up * .45f + facing * .42f + right * .22f).normalized;
             // Turned so that both shores, and the sea between them, lie above the order panel on a phone and to the left of it on a wide screen.

@@ -114,8 +114,10 @@ namespace Aetherdrift
             foreach (var t in backings) Destroy(t);
             backings.Clear(); shades.Clear();
             int across = wide ? 180 : 64; float side = wide ? 125f : 0f;
-            Back(top, wide ? .55f : .84f, false, wide, false, true, across, 64, wide ? 90f : 0f);     // light: the star shines through it on a wide screen
-            Back(foot, .88f, wide, wide, true, false, across, 64, side);
+            Back(top, wide ? .82f : .95f, false, wide, false, true, across, 64, wide ? 90f : 0f);     // light: the star shines through it on a wide screen
+            Back(foot, wide ? .90f : .975f, wide, wide, true, false, across, 64, side);
+            // Spoken lines stand above the panel, over whatever is there: a lit dock, the face of the Earth.
+            Back(root.Q<VisualElement>("subtitle"), .80f, true, true, true, true, 48, 30, 40f, 26f).style.bottom = -22f;
             solid = Back(foot, .84f, wide, wide, true, false, across, 48, side, 30f); Show(solid, false);     // a list is read, not looked through
             foreach (var layer in new[] { card, end }) Back(layer.Q<VisualElement>(className: "card"), .94f, wide, wide, true, false, across, 64, side);
         }

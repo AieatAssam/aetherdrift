@@ -54,7 +54,7 @@ namespace Aetherdrift.Cinematic
             // Bow to stern: six decks in the hull, five bands to see.
             for (int i = 0; i < 6; i++) { float at = lit[Mathf.Min(i, 4)], on = Smooth(at, at + .5f, t) * (1 - Smooth(AllOut, AllOut + .16f, t)); if (shot != 1) on = 0; vesper.Deck(i, on); lamp = Mathf.Max(lamp, on); }
             vesper.Bright = 1.1f; vesper.Band = 0; guest.Lit = 0; guest.LampOn = 0; bool docked = Facts.Docked(Aetherdrift.Core.EndingId.Ghost, shot); if (guest.gameObject.activeSelf != docked) guest.gameObject.SetActive(docked); l.Shape = .85f; l.Dust = 0;
-            float slide = shot == 5 ? (t - 54) * .40f : shot == 6 ? 0 : 0; ark.localPosition = shot == 6 ? V(0, -1.2f, 8f + 5.2f * (t - 66.5f) + .16f * Mathf.Pow(t - 66.5f, 2.6f)) : V(0, 0, slide);
+            float slide = shot == 5 ? (t - 54) * .40f : shot == 6 ? 0 : 0; ark.localPosition = shot == 6 ? V(0, -1.2f, 8f + 2.6f * (t - 66.5f) + .045f * Mathf.Pow(t - 66.5f, 2.6f)) : V(0, 0, slide);
             if (shot == 1) { l.Fill = V(.75f, .55f, .1f); l.FillColor = V(.40f, .56f, .85f) * 5f; l.Galaxy = .20f; vesper.Lit = 1; vesper.Bright = 4.5f; vesper.Band = 2.4f; l.Stars = 1.2f; l.SkyTurn = Quaternion.Euler(20, 40, 75); l.Sun = V(-.55f, .75f, -.30f); l.SunColor = V(.55f, .72f, 1f) * 1.7f; }
             // Upright, the eye stands further round towards her bow; the Moon and the light go round with it, so that she stands against the Moon there too.
             var round = shot == 1 && Tall ? Quaternion.AngleAxis(-47, Vector3.up) : Quaternion.identity; moonWay.localRotation = round; if (shot == 1 && Tall) { l.Sun = round * l.Sun; l.Fill = round * l.Fill; vesper.Bright = 4.8f; vesper.Band = 3.0f; }
@@ -64,8 +64,8 @@ namespace Aetherdrift.Cinematic
                 l.Out = Mathf.Lerp(.16f, .84f, Line(40.6f, 46f, t)) * Smooth(40.5f, 40.7f, t); if (t >= 46) l.Out = 1; l.Back = t < 50 ? 0 : t > 54 ? 1 : Mathf.Lerp(.16f, .86f, Line(50, 53.8f, t));
                 float bare = Smooth(42, 46, t) * (1 - Smooth(50.5f, 53.5f, t)); l.FillColor *= (1 - bare) * 12f; l.Ambient *= 1 - bare; l.Sun = V(.3f, .8f, .75f); l.SunColor = V(.55f, .70f, 1f) * .5f * (1 - bare);
             }
-            if (shot == 5) { l.Fill = V(-.7f, .6f, .35f); l.FillColor = V(.40f, .55f, .84f) * 14f; l.Ambient *= 1.6f; l.SkyTurn = SkyFrom(V(-.4f, .8f, .9f), V(-.9f, .1f, .3f)); l.Galaxy = .22f; l.Stars = 1.2f; }
-            if (shot == 6) { l.Fill = V(-.6f, .7f, -.3f); l.FillColor = V(.40f, .55f, .84f) * 10f; l.Ambient = V(.30f, .40f, .60f) * 1.1f; l.Shape = .45f; l.SkyTurn = SkyFrom(V(.8f, .5f, .7f), V(-.5f, .8f, .2f)); l.Galaxy = .24f; l.Stars = 1.15f; }
+            if (shot == 5) { l.Fill = V(-.7f, .6f, .35f); l.FillColor = V(.40f, .55f, .84f) * 14f; l.Ambient *= 1.6f; l.SkyTurn = SkyFrom(V(-.4f, .8f, .9f), V(-.9f, .1f, .3f)); l.Galaxy = .30f; l.Stars = 1.2f; l.Knots = true; }
+            if (shot == 6) { l.Fill = V(-.6f, .7f, -.3f); l.FillColor = V(.40f, .55f, .84f) * 16f; l.Ambient = V(.30f, .40f, .60f) * 1.1f; l.Shape = .45f; l.SkyTurn = SkyFrom(V(.8f, .5f, .7f), Tall ? V(-.5f, .8f, .2f) : V(-.85f, .55f, .2f)); l.Galaxy = .36f; l.Stars = 1.15f; l.Knots = true; }
         }
 
         protected override float Breath(int shot, float t) => shot == 1 || shot == 4 || shot == 6 ? 0 : .0022f;
@@ -81,7 +81,7 @@ namespace Aetherdrift.Cinematic
                 case 3: k = Mathf.Pow(Line(32.5f, 40, t), 1.35f); return tall ? EndingPose.Mix(new EndingPose(V(-2.3f, -2.5f, -1.4f), V(0, .1f, 0), 40, 2, .05f), new EndingPose(V(-.80f, -.80f, -.48f), V(0, 0, 0), 38, 0, .05f), k) : EndingPose.Mix(new EndingPose(V(-2.2f, -2.2f, -1.3f), V(.15f, .15f, 0), 36, 3, .05f), new EndingPose(V(-.72f, -.72f, -.43f), V(0, 0, 0), 34, 0, .05f), k);
                 case 4: return tall ? EndingPose.Along(V(12.2f, -2.9f, -32), V(-.36f, .34f, 1), 56) : EndingPose.Along(V(12.2f, -2.2f, -32), V(-.35f, .235f, 1), 36);
                 case 5: k = Line(54, 66.5f, t); return tall ? EndingPose.Mix(EndingPose.Along(V(2.6f, 1.3f, -6.6f), V(-.26f, .10f, 1), 52, -2, .1f), EndingPose.Along(V(2.7f, 1.4f, -6.0f), V(-.24f, .12f, 1), 52, -1, .1f), k) : EndingPose.Mix(EndingPose.Along(V(2.9f, 1.15f, -5.6f), V(-.20f, .13f, 1), 36, -2, .1f), EndingPose.Along(V(3.0f, 1.25f, -5.0f), V(-.18f, .14f, 1), 36, -1, .1f), k);
-                default: return tall ? EndingPose.Along(V(1.2f, 1.5f, -14), V(.02f, .12f, 1), 50) : EndingPose.Along(V(2.6f, 1.5f, -14), V(.05f, .055f, 1), 32);
+                default: return tall ? EndingPose.Along(V(1.2f, 1.5f, -14), V(.02f, .12f - .036f * (1 - Glide(67, 75, t)), 1), 50) : EndingPose.Along(V(2.6f, 1.5f, -14), V(.05f, .055f - .070f * (1 - Glide(67, 75, t)), 1), 32);
             }
         }
 
