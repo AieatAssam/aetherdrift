@@ -61,12 +61,24 @@
       </ui:VisualElement>
     </ui:VisualElement>
     <ui:VisualElement name="title-layer" class="layer">
-      <ui:Label name="title-name" text="AETHERDRIFT" />
+      <ui:Label name="title-name" text="THE QUIET DARK" />
       <ui:VisualElement name="title-choices">
         <ui:Label name="title-problem" class="body" />
         <ui:Button name="continue" class="title-choice primary" />
         <ui:Button name="new-voyage" class="title-choice" />
         <ui:Button name="title-sound" class="title-choice" />
+        <ui:Button name="title-about" text="Privacy, help and credits" class="title-choice" />
+      </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:VisualElement name="about-layer" class="layer">
+      <ui:VisualElement class="card">
+        <ui:Label text="Privacy, help and credits" class="title" />
+        <ui:VisualElement class="rule"><ui:VisualElement class="gem" /></ui:VisualElement>
+        <ui:Label text="The Quiet Dark collects no data. Your voyage is saved only on this device. The two links open in your browser." class="body" />
+        <ui:Button name="open-privacy" text="Privacy policy" class="action" />
+        <ui:Button name="open-support" text="Help and support" class="action" />
+        <ui:ScrollView name="credits" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" />
+        <ui:Button name="about-close" text="Back to the title" class="action quiet" />
       </ui:VisualElement>
     </ui:VisualElement>
     <ui:VisualElement name="chapter-layer" class="layer" picking-mode="Ignore">

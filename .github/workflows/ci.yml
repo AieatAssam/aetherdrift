@@ -1,0 +1,29 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - name: Rule tests (the game's rules and story, without Unity)
+        run: |
+          cd Tests/Core.Tests
+          dotnet run
+      - name: Version script
+        run: |
+          sh tools/bump_version.sh 2026.1.2.3
+          grep -q "^  bundleVersion: 2026.1.2$" ProjectSettings/ProjectSettings.asset
+          test "$(git diff --numstat | awk '{print $1, $2}')" = "3 3"
+          git checkout -- ProjectSettings
+      - name: README images exist
+        run: |
+          grep -oE '(\]\(|src=")[^)" ]+\.(png|jpg)' README.md | sed -E 's/^(\]\(|src=")//' | while read -r f; do test -f "$f" || { echo "README references missing image: $f"; exit 1; }; done

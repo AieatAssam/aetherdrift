@@ -56,13 +56,13 @@ namespace Aetherdrift.EditorTools
 
         static void ConfigureProject()
         {
-            PlayerSettings.productName = "Aetherdrift";
-            PlayerSettings.companyName = "Aetherdrift";
+            PlayerSettings.productName = "The Quiet Dark";
+            PlayerSettings.companyName = "AieatAssam";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
             PlayerSettings.defaultIsNativeResolution = true;
-            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, "com.aetherdrift.game");
-            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, "com.aetherdrift.game");
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, "net.aieat.thequietdark");
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, "net.aieat.thequietdark");
             PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneOSX, new[] { GraphicsDeviceType.Metal });
             PlayerSettings.SetGraphicsAPIs(BuildTarget.iOS, new[] { GraphicsDeviceType.Metal });
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
@@ -814,7 +814,7 @@ namespace Aetherdrift.EditorTools
 
         // ---- Builds --------------------------------------------------------
 
-        public static void BuildMac() => Build(BuildTarget.StandaloneOSX, "Builds/macOS/Aetherdrift.app");
+        public static void BuildMac() => Build(BuildTarget.StandaloneOSX, "Builds/macOS/The Quiet Dark.app");
         public static void BuildIOS() => Build(BuildTarget.iOS, "Builds/iOS");
 
         /// <summary>One picture, from which Unity makes every size each platform asks for.</summary>

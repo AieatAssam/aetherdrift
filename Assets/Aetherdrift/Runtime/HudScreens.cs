@@ -17,6 +17,7 @@ namespace Aetherdrift
         float cardSeen;
         string cardFor = "", cardOpen = "";
         Outcome endOpen;
+        Stage? drawnFor;
         float endDue = -1f, namedAt = -1f, sureUntil = -1f;
 
         void BindScreens()
@@ -24,8 +25,26 @@ namespace Aetherdrift
             cardTitle = root.Q<Label>("card-title"); cardNote = root.Q<Label>("card-note");
             endTitle = root.Q<Label>("end-title"); endText = root.Q<Label>("end-text"); endBody = root.Q<Label>("end-body"); endNote = root.Q<Label>("end-note");
             goOn = Bind("go-on", GoOn); toTitle = Bind("to-title", () => Leave(Journey.ToTitle));
-            resume = Bind("continue", () => { AudioDirector.Sfx("ui_tap"); Journey.Resume(); OpenPlay(); });
+            resume = Bind("continue", () => { AudioDirector.Sfx("ui_tap"); Journey.Resume(); });
             renew = Bind("new-voyage", Renew); titleSound = Bind("title-sound", ToggleMute);
+            about = root.Q<VisualElement>("about-layer");
+            Bind("title-about", () => About(true)); Bind("about-close", () => About(false));
+            Bind("open-privacy", () => Application.OpenURL(Pages + "PRIVACY.md")); Bind("open-support", () => Application.OpenURL(Pages + "SUPPORT.md"));
+        }
+
+        const string Pages = "https://github.com/AieatAssam/the-quiet-dark/blob/main/store/";
+        VisualElement about; bool aboutUp;
+
+        void About(bool up)
+        {
+            AudioDirector.Sfx("ui_tap"); aboutUp = up;
+            var list = root.Q<ScrollView>("credits");
+            if (up && list.childCount == 0)     // one label a paragraph: a single label cannot hold it all
+                foreach (string part in Resources.Load<TextAsset>("Credits").text.Replace("\r", "").Split(new[] { "\n\n" }, System.StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var words = new Label(part.Trim()) { enableRichText = false }; words.AddToClassList("note"); list.Add(words);
+                }
+            list.scrollOffset = Vector2.zero; Refresh();
         }
 
         void Leave(System.Action by) { if (Journey.Leaving) return; AudioDirector.Sfx("ui_tap"); AudioDirector.StopVoice(); reading.Clear(); by(); }
@@ -44,8 +63,8 @@ namespace Aetherdrift
 
         void RefreshTitle()
         {
-            bool up = Journey.Stage == Stage.Title;
-            Reveal(titles, up);
+            bool up = Journey.Stage == Stage.Title; aboutUp &= up;
+            Reveal(titles, up && !aboutUp); Reveal(about, aboutUp);
             if (!up) return;
             var g = Game; var s = g.State;
             Show(resume, Journey.CanContinue);
@@ -63,8 +82,11 @@ namespace Aetherdrift
         /// <summary>True while the title or the chapter's name is up and nothing below it should run.</summary>
         bool UpdateScreens(Keyboard k)
         {
+            // Leaving the title waits for the dark, so the screen is drawn again when the change really comes.
+            if (drawnFor != Journey.Stage) { drawnFor = Journey.Stage; OpenPlay(); }
             if (Journey.Stage == Stage.Title)
             {
+                if (aboutUp && k != null && k.escapeKey.wasPressedThisFrame) About(false);
                 if (sureUntil > 0f && Clock > sureUntil) { sureUntil = -1f; RefreshTitle(); }
                 return true;
             }
@@ -81,7 +103,7 @@ namespace Aetherdrift
                 float up = Clock - namedAt;
                 bool skip = up > .8f && ((Pointer.current?.press.wasPressedThisFrame ?? false) || k != null && k.spaceKey.wasPressedThisFrame);
                 if (up < 4.2f && !skip) return true;
-                Journey.Stage = Stage.Play; OpenPlay();
+                Journey.Stage = Stage.Play; drawnFor = Stage.Play; OpenPlay();
             }
             Reveal(this.naming, false);
             return false;

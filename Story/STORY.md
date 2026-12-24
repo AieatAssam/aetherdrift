@@ -1,4 +1,4 @@
-# Aetherdrift: story bible
+# The Quiet Dark: story bible
 
 This file is canon. Game text, voice lines, art and code must agree with it. Change it here first, then everywhere else.
 The spoken script is in [voice-lines.csv](voice-lines.csv). The intro's timing is in [prologue-timing.csv](prologue-timing.csv).

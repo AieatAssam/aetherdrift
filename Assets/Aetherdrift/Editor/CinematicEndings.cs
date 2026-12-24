@@ -452,7 +452,7 @@ namespace Aetherdrift.EditorTools
         /// <summary>A Mac player that holds the prologue's door and the four films, for timed runs.</summary>
         public static void BuildEndings()
         {
-            string path = "Builds/macOS/Aetherdrift.app"; Directory.CreateDirectory(Path.GetDirectoryName(path));
+            string path = "Builds/macOS/The Quiet Dark.app"; Directory.CreateDirectory(Path.GetDirectoryName(path));
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }.Concat(Films.Select(EndingScene)).ToArray(), target = BuildTarget.StandaloneOSX, locationPathName = path, options = BuildOptions.None });
             if (report.summary.result != BuildResult.Succeeded) throw new BuildFailedException($"Build {report.summary.result}: {report.summary.totalErrors} errors"); Debug.Log("AETHERDRIFT ENDINGS BUILD OK");
         }

@@ -1,4 +1,4 @@
-# Aetherdrift
+# The Quiet Dark
 
 A turn-based game of silence and salvage for iPhone and Mac, made with Unity 6000.6.12f1 and URP.
 
@@ -46,10 +46,21 @@ The large generated assets (skies, meshes, materials) are not in the repository.
 2. Open the project in Unity and run **Aetherdrift > Import Skies**, then **Aetherdrift > Rebuild Slice** (this also rebuilds the films).
 3. Press Play in `Assets/Aetherdrift/Scenes/Prologue.unity`, or build for iOS or macOS.
 
+## Release
+
+A push to `main` builds the game, publishes a release and sends it to TestFlight, once the secrets in [store/README.md](store/README.md) are set. Versions are dates: `v2026.12.24.1` is version 2026.12.24, build 26122401. [tools/bump_version.sh](tools/bump_version.sh) stamps them.
+
+By hand, on a Mac with Unity 6000.6.12f1 and Xcode:
+
+- `sh tools/unity_build.sh ios`, `mac` or `all` builds with Unity, baking and importing the skies first if they are missing.
+- `sh tools/ios_signed.sh` makes a signed build for your own device.
+- `sh tools/store_build.sh ios PROFILE` or `mac PROFILE` makes the package for the App Store. It uploads nothing.
+
 ## Where things are
 
 - `Assets/Aetherdrift/Core`: the rules, in plain C#. Tests: `cd Tests/Core.Tests && dotnet run`.
 - `Story/`: names, plots, characters, factions and the production plan. **It gives away the whole story, endings included.**
+- `store/`: App Store texts and pictures, the [privacy policy](store/PRIVACY.md) and [support page](store/SUPPORT.md). The code keeps the game's working title, Aetherdrift.
 - `Art`, `Audio`: the scripts that make the models, textures, skies and sound.
 
 ## Licence

@@ -41,11 +41,14 @@ namespace Aetherdrift
         /// <summary>True while the chapter is running and nothing is over it.</summary>
         bool Live => Game.State.Outcome == Outcome.None;
 
+        /// <summary>Set to draw the panels at the size another device would (store pictures taken on a Mac).</summary>
+        public static float? StandInDpi;
+
         void OnEnable()
         {
             doc = GetComponent<UIDocument>();
             // A cursor needs less room than a thumb.
-            if (!Application.isEditor && !Application.isMobilePlatform) doc.panelSettings.referenceDpi = 215;
+            if (!Application.isEditor && !Application.isMobilePlatform) doc.panelSettings.referenceDpi = StandInDpi ?? 215;
             root = doc.rootVisualElement;
             T Q<T>(string n) where T : VisualElement => root.Q<T>(n);
             safe = Q<VisualElement>("safe"); sheet = Q<VisualElement>("sheet"); curtain = Q<VisualElement>("curtain");
@@ -65,7 +68,7 @@ namespace Aetherdrift
             BindScreens();
             root.RegisterCallback<PointerDownEvent>(_ => uiPressed = Time.frameCount, TrickleDown.TrickleDown);
             root.RegisterCallback<PointerUpEvent>(_ => uiPressed = Time.frameCount, TrickleDown.TrickleDown);
-            foreach (var e in new[] { sheet, subtitle, card.Q<VisualElement>(className: "card"), end.Q<VisualElement>(className: "card"), pickList, titles, naming }) e.AddToClassList("fade");
+            foreach (var e in new[] { sheet, subtitle, card.Q<VisualElement>(className: "card"), end.Q<VisualElement>(className: "card"), about.Q<VisualElement>(className: "card"), pickList, titles, naming }) e.AddToClassList("fade");
             foreach (var e in new VisualElement[] { sweep, log, nodeInfo }) { e.AddToClassList("fade"); e.AddToClassList("still"); }
             root.Query(className: "fade").ForEach(e => Show(e, e.ClassListContains("card"))); // nothing is up until Refresh says so
             foreach (var e in new[] { top, foot, mute }) Show(e, false);
@@ -119,7 +122,7 @@ namespace Aetherdrift
             // Spoken lines stand above the panel, over whatever is there: a lit dock, the face of the Earth.
             Back(root.Q<VisualElement>("subtitle"), .80f, true, true, true, true, 48, 30, 40f, 26f).style.bottom = -22f;
             solid = Back(foot, .84f, wide, wide, true, false, across, 48, side, 30f); Show(solid, false);     // a list is read, not looked through
-            foreach (var layer in new[] { card, end }) Back(layer.Q<VisualElement>(className: "card"), .94f, wide, wide, true, false, across, 64, side);
+            foreach (var layer in new[] { card, end, about }) Back(layer.Q<VisualElement>(className: "card"), .94f, wide, wide, true, false, across, 64, side);
         }
 
         /// <summary>How dark the panels make this point of the screen (0 to 1 each way, from the bottom left). A star behind them must dim as if by gas, not turn into a grey disc.</summary>
@@ -415,7 +418,8 @@ namespace Aetherdrift
             mute.style.top = 4 + tl.y; mute.style.right = 4 + br.x; // clear of the notch
             foot.style.paddingBottom = Mathf.Max(14f, br.y + 2f); // the subtitle needs this too, when it stands alone
             titles.style.paddingBottom = br.y; titles.style.paddingTop = tl.y;
-            foreach (var layer in new[] { card, end })
+            about.style.paddingTop = tl.y;
+            foreach (var layer in new[] { card, end, about })
             {
                 layer.style.paddingLeft = tl.x; layer.style.paddingRight = br.x;
                 layer.Q<VisualElement>(className: "card").style.paddingBottom = 16 + br.y;

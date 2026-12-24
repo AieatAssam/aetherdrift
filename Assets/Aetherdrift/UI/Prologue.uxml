@@ -6,7 +6,7 @@
     <ui:VisualElement name="black" picking-mode="Ignore" />
     <ui:VisualElement name="words" picking-mode="Ignore"><ui:Label name="subtitle" picking-mode="Ignore" /></ui:VisualElement>
     <ui:VisualElement name="card" picking-mode="Ignore">
-      <ui:Label name="title" text="AETHERDRIFT" picking-mode="Ignore" />
+      <ui:Label name="title" text="THE QUIET DARK" picking-mode="Ignore" />
       <ui:Label name="chapter" text="Chapter One: Running Dark" picking-mode="Ignore" />
     </ui:VisualElement>
     <ui:Label name="skip" text="Skip" picking-mode="Ignore" />

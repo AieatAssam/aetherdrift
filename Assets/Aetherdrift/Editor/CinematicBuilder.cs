@@ -474,7 +474,7 @@ namespace Aetherdrift.EditorTools
         /// <summary>A Mac player with the prologue first, then the game.</summary>
         public static void BuildMac()
         {
-            string path = "Builds/macOS/Aetherdrift.app"; Directory.CreateDirectory(Path.GetDirectoryName(path));
+            string path = "Builds/macOS/The Quiet Dark.app"; Directory.CreateDirectory(Path.GetDirectoryName(path));
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath, Base + "/Scenes/EmeraldShallows.unity" }, target = BuildTarget.StandaloneOSX, locationPathName = path, options = BuildOptions.None });
             if (report.summary.result != BuildResult.Succeeded) throw new BuildFailedException($"Build {report.summary.result}: {report.summary.totalErrors} errors");
             Debug.Log("AETHERDRIFT PROLOGUE BUILD OK");

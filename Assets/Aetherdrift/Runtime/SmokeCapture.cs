@@ -103,6 +103,7 @@ namespace Aetherdrift
                     int w = int.Parse(part[1]), h = int.Parse(part[2]);
                     Screen.SetResolution(w, h, FullScreenMode.Windowed);
                     for (float t = 0; (Screen.width != w || Screen.height != h) && t < 10f; t += Time.unscaledDeltaTime) yield return null;
+                    StandIn(part);
                     yield return new WaitForSeconds(1f);
                 }
                 Debug.Log($"SMOKE size {Path.GetFileName(folder)} {Screen.width}x{Screen.height}");
@@ -112,6 +113,7 @@ namespace Aetherdrift
                 finger = Screen.height > Screen.width ? InputSystem.AddDevice<Touchscreen>() : null;
                 mouse = finger == null ? InputSystem.AddDevice<Mouse>() : null;
                 if (Arg("-strip") == "lantern") StartCoroutine(LanternStrip()); else if (Arg("-strip") != null) { yield return Strips(); continue; }
+                if (Arg("-store") != null) { yield return CheckInput(); Journey.ToTitle(); yield return AtTitle(); yield return new WaitForSeconds(1.5f); yield return Shot("title"); yield return Run(1, 0, 1); if (finger != null) InputSystem.RemoveDevice(finger); if (mouse != null) InputSystem.RemoveDevice(mouse); continue; }
                 if (Arg("-saves") != null) { yield return Saves(); continue; }
                 if (Arg("-disk") is { } disk) { yield return RealSaves(disk); continue; }
                 int ending = Mathf.Max(0, Array.IndexOf(Endings, (Arg("-ending") ?? "ghost").ToLowerInvariant()));
@@ -131,6 +133,16 @@ namespace Aetherdrift
             Debug.Log($"SMOKE {handed / 2} presses were handed to the panel because the window did not have the focus");
             Debug.Log("SMOKE done");
             Application.Quit();
+        }
+
+        /// <summary>
+        /// Store pictures:  -store yes -sizes iphone-6.9:440x956x3x460,ipad-13:1376x1032x2x264   (window, times larger, the device's dots an inch).
+        /// The panels are as large as on that device, and nothing after Chapter One is shown.
+        /// </summary>
+        void StandIn(string[] part)
+        {
+            times = part.Length > 3 ? int.Parse(part[3]) : 1;
+            if (part.Length > 4) { HudController.StandInDpi = Screen.dpi * times * 160f / float.Parse(part[4], System.Globalization.CultureInfo.InvariantCulture); if (hud != null) hud.GetComponent<UnityEngine.UIElements.UIDocument>().panelSettings.referenceDpi = HudController.StandInDpi.Value; }
         }
 
         IEnumerator Everything(int ending)
@@ -413,13 +425,18 @@ namespace Aetherdrift
             Journey.Adopt(made, Stage.Play); yield return Arrive(3, "save");
             while (!G.State.Arrived) yield return null;
             if (G.PendingEvent != null) { yield return Card("save", G.State.PendingEventId); G.Choose(0); }
-            G.EndTurn(); string was = Mark();
+            G.EndTurn(); if (G.PendingEvent != null) G.Choose(0);      // nothing waiting, so nothing but Continue itself can bring the screen back
+            string was = Mark();
             Journey.ToTitle(); yield return AtTitle();
+            yield return Press("title-about"); yield return new WaitForSeconds(.5f); yield return Shot("title_about");
+            Expect("privacy, help and credits open over the title", Seen("open-privacy") && Seen("open-support") && Seen("credits") && !Seen("title-name"));
+            yield return Press("about-close"); Expect("and close again", !Seen("about-layer") && Seen("title-name"));
             yield return new WaitForSeconds(1.5f); yield return Shot("title_continue");
             Expect("the title offers to go on", Seen("continue") && Mark() == was);
             yield return Press("new-voyage"); yield return Shot("title_sure"); Expect("one press does not throw the voyage away", Journey.Stage == Stage.Title && !Journey.Leaving);
             yield return Press("continue"); yield return new WaitForSeconds(1f);
             Expect("Continue goes on where it was left", Journey.Stage == Stage.Play && Mark() == was && G.Chapter.Number == 3);
+            yield return Shot("title_continued"); Expect("and the game is on the screen, not the title", !Seen("title-layer") && Seen("end-turn"));
             // An unusable save says so and offers a new voyage.
             var old = SaveStore.Load(); old.Version = 1; SaveStore.Save(old);
             Journey.ToTitle();
@@ -486,7 +503,7 @@ namespace Aetherdrift
             string was = File.ReadAllText(note); yield return AtTitle(); yield return new WaitForSeconds(1.5f); yield return Shot("second_title");
             Expect("the second launch offers to go on", Seen("continue"));
             yield return Press("continue"); yield return new WaitForSeconds(1.5f); yield return Shot("second_continued");
-            Expect($"it goes on from the same place: {was} / {Mark()}", Journey.Stage == Stage.Play && Mark() == was);
+            Expect($"it goes on from the same place: {was} / {Mark()}", Journey.Stage == Stage.Play && Mark() == was && !Seen("title-layer"));
         }
 
         IEnumerator AtTitle()
@@ -625,6 +642,7 @@ namespace Aetherdrift
             yield return Tap(screen, 11, prompt); yield return Tap(screen, 16, prompt);
             Check("a double tap decides nothing", g.State.PendingEventId == C.HumEvent);
             yield return Card("00", C.HumEvent);
+            yield return new WaitForSeconds(.6f);     // a card takes no answer in its first moments
             yield return Tap(screen, 6, ButtonAt("choice-1"));
             Check("tap a card's choice", g.HasFlag(Flags.CutDerelict) && g.PendingEvent == null);
             if (g.PendingEvent != null) g.Choose(1);
@@ -711,9 +729,31 @@ namespace Aetherdrift
             if (bad != "") Debug.Log($"SMOKE layout FAIL {shot}:{bad.Replace("\n", " / ")}");
         }
 
+        int times = 1;
+
+        /// <summary>A picture larger than the window. Enlarging the screen leaves the lettering in blocks, so the panels are drawn again at full size over the scene.</summary>
+        IEnumerator Large(string name)
+        {
+            var doc = hud.GetComponent<UnityEngine.UIElements.UIDocument>(); var panel = doc.panelSettings; var root = doc.rootVisualElement;
+            float dpi = panel.referenceDpi; bool clears = panel.clearColor;
+            root.style.opacity = 0f; yield return null; yield return new WaitForEndOfFrame();
+            var shot = ScreenCapture.CaptureScreenshotAsTexture(times);
+            var scene = new Texture2D(shot.width, shot.height, TextureFormat.RGBA32, false, false); scene.SetPixels32(shot.GetPixels32()); scene.Apply(); Destroy(shot);     // the same dots, marked as ordinary colours, or the scene comes out washed pale
+            root.style.opacity = UnityEngine.UIElements.StyleKeyword.Null;
+            var whole = new RenderTexture(scene.width, scene.height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); whole.Create();
+            panel.clearColor = false; panel.targetTexture = whole; panel.referenceDpi = dpi / times;
+            for (int i = 0; i < 4; i++) { Graphics.Blit(scene, whole); yield return new WaitForEndOfFrame(); if (i < 3) yield return null; }
+            var was = RenderTexture.active; RenderTexture.active = whole;
+            var t = new Texture2D(whole.width, whole.height, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, whole.width, whole.height), 0, 0); t.Apply(); RenderTexture.active = was;
+            File.WriteAllBytes(Path.Combine(folder, name + ".png"), t.EncodeToPNG());
+            panel.targetTexture = null; panel.referenceDpi = dpi; panel.clearColor = clears;
+            Destroy(scene); Destroy(t); yield return null; whole.Release(); Destroy(whole); yield return null;
+        }
+
         IEnumerator Shot(string name)
         {
             CheckLayout(name);
+            if (times > 1) { yield return Large(name); yield break; }
             yield return new WaitForEndOfFrame();
             var t = ScreenCapture.CaptureScreenshotAsTexture();
             File.WriteAllBytes(Path.Combine(folder, name + ".png"), t.EncodeToPNG());

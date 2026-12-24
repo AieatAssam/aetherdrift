@@ -116,7 +116,7 @@
 .order { margin: 0 3px 6px 3px; padding: 6px 10px; }
 .module { margin-bottom: 6px; padding: 7px 12px; }
 .action { margin: 0 3px; }
-.quiet, #title-sound { margin-top: 8px; border-color: rgba(222, 229, 222, 0.30); background-color: rgba(222, 229, 222, 0.06); color: rgb(222, 229, 222); }
+.quiet, #title-sound, #title-about { margin-top: 8px; border-color: rgba(222, 229, 222, 0.30); background-color: rgba(222, 229, 222, 0.06); color: rgb(222, 229, 222); }
 .primary, #title-choices > .primary { border-color: rgb(255, 206, 134); background-color: rgb(218, 148, 58); }
 .card > .action { margin-left: 0; margin-right: 0; }
 .unity-button:hover { background-color: rgba(255, 190, 98, 0.20); }
@@ -147,12 +147,12 @@
 #tooltip-text { font-size: 13px; color: rgb(222, 229, 222); white-space: normal; -unity-text-align: middle-center; }
 
 #title-layer { justify-content: space-between; padding: 0 28px; }
-#title-name { margin-top: 38%; font-size: 40px; letter-spacing: 7px; -unity-font-definition: url("../Fonts/Marcellus-Regular.ttf"); color: rgb(240, 243, 236); text-shadow: 0 0 22px rgba(0, 0, 0, 0.9); }
+#title-name { white-space: normal; -unity-text-align: middle-center; margin-top: 34%; font-size: 40px; letter-spacing: 7px; -unity-font-definition: url("../Fonts/Marcellus-Regular.ttf"); color: rgb(240, 243, 236); text-shadow: 0 0 22px rgba(0, 0, 0, 0.9); }
 .wide #title-name { margin-top: 11%; font-size: 66px; letter-spacing: 16px; }
 #title-choices { width: 100%; max-width: 380px; margin-bottom: 44px; }
 .title-choice { min-height: 60px; margin-top: 8px; font-size: 18px; max-width: none; flex-grow: 0; }
 #title-choices > .primary { margin-left: 0; flex-grow: 0; }
-#title-sound { min-height: 46px; font-size: 14px; }
+#title-sound, #title-about { min-height: 46px; font-size: 14px; }
 #chapter-layer { background-color: rgba(0, 0, 0, 0.12); justify-content: center; padding: 0 28px; }
 #chapter-number { font-size: 15px; color: rgb(255, 190, 98); letter-spacing: 3px; }
 #chapter-title { margin-top: 8px; font-size: 38px; -unity-font-definition: url("../Fonts/Marcellus-Regular.ttf"); color: rgb(240, 243, 236); white-space: normal; -unity-text-align: middle-center; }
@@ -162,4 +162,6 @@
 #curtain { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background-color: rgb(0, 0, 0); display: none; }
 
 /* Read over the scene itself, so it carries its own dark. */
+#about-layer .action { flex-basis: auto; flex-grow: 0; flex-shrink: 0; min-height: 46px; margin-bottom: 8px; }
+#credits { flex-shrink: 1; margin-top: 8px; }
 #title-problem { background-color: rgba(0, 0, 0, 0.62); padding: 8px 12px; color: rgb(240, 243, 236); }
