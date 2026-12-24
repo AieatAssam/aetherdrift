@@ -164,4 +164,11 @@
 /* Read over the scene itself, so it carries its own dark. */
 #about-layer .action { flex-basis: auto; flex-grow: 0; flex-shrink: 0; min-height: 46px; margin-bottom: 8px; }
 #credits { flex-shrink: 1; margin-top: 8px; }
+/* A phone on its side: the title stands clear of the ship, and its buttons go two by two. */
+.low #title-name { margin-top: 5%; font-size: 50px; letter-spacing: 12px; }
+.low #title-choices { max-width: 600px; margin-bottom: 14px; flex-direction: row; flex-wrap: wrap; justify-content: center; }
+.low .title-choice { width: 48%; min-height: 54px; margin: 8px 1% 0 1%; }
+.low #title-choices > .primary { margin-left: 1%; }
+.low #title-problem { width: 98%; margin-bottom: 0; }
+.low #title-sound, .low #title-about { min-height: 46px; }
 #title-problem { background-color: rgba(0, 0, 0, 0.62); padding: 8px 12px; color: rgb(240, 243, 236); }

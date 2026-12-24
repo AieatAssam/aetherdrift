@@ -412,6 +412,7 @@ namespace Aetherdrift
             bool wide = screen.x > screen.y;
             BackAll(wide);
             root.EnableInClassList("wide", wide);
+            root.EnableInClassList("low", wide && root.panel.visualTree.layout.height < 560f);      // a phone on its side
             // Panels run to the screen edge; only their contents keep clear of the notch and home indicator.
             safe.style.paddingLeft = tl.x; safe.style.paddingRight = br.x;
             top.style.paddingTop = 12 + tl.y;
