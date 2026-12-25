@@ -26,7 +26,7 @@ jobs:
       - name: Check for the Unity account
         if: env.READY != 'true'
         run: echo "::notice::No Unity account secrets, so nothing was built or published."
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.READY == 'true'
       - name: Install Unity
         if: env.READY == 'true'
@@ -76,7 +76,7 @@ jobs:
           fi
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           if [[ "${tag}" =~ ^${re}$ ]]; then sh tools/bump_version.sh "${tag#v}"; fi
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         if: env.READY == 'true'
         with:
           path: |
@@ -99,13 +99,13 @@ jobs:
         run: |
           client=$(find /Applications/Unity/Unity.app -type f -name Unity.Licensing.Client | head -n 1)
           "${client}" --deactivate-all --username "${UNITY_EMAIL}" --password "${UNITY_PASSWORD}" > /dev/null || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: env.READY == 'true'
         with:
           name: builds
           path: dist/
           retention-days: 7
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: env.READY == 'true'
         with:
           name: xcode-project
@@ -137,7 +137,7 @@ jobs:
     timeout-minutes: 60
     continue-on-error: true
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: xcode-project
       - name: Build unsigned IPA
@@ -151,7 +151,7 @@ jobs:
           test -d "${app}"
           mkdir Payload && cp -R "${app}" Payload/
           zip -qry ../../the-quiet-dark-ios-unsigned.ipa Payload
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ios
           path: the-quiet-dark-ios-unsigned.ipa
@@ -175,13 +175,13 @@ jobs:
       - name: Check for signing secrets
         if: env.READY != 'true'
         run: echo "::notice::No Apple signing secrets, so nothing was sent to TestFlight."
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.READY == 'true'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: env.READY == 'true'
         with:
           name: xcode-project
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: env.READY == 'true'
         with:
           name: builds
@@ -259,9 +259,9 @@ jobs:
       - name: Check for signing secrets
         if: env.READY != 'true'
         run: echo "::notice::No Developer ID secret, so the Mac download is not notarised."
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.READY == 'true'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: env.READY == 'true'
         with:
           name: builds
