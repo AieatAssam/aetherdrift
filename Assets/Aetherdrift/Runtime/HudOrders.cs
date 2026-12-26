@@ -177,7 +177,7 @@ namespace Aetherdrift
         Cells.Cell Usually(Offer o)
         {
             var b = Game.Balance;
-            var c = new Cells.Cell { Key = o.Id, Blocked = o.Blocked, Deadly = o.Deadly, Tip = o.Label + ". " + o.Hint, Act = () => Give(o) };
+            var c = new Cells.Cell { Key = o.Id, Blocked = o.Blocked, Deadly = o.Deadly, Tip = $"{Meaning(o.Id)}\n{o.Hint}", Act = () => Give(o) };
             (c.Name, c.Detail) = o.Id switch
             {
                 "scan" => ("Scan", Game.FreeScan ? "free" : Units(b.ScanIsotopeCost, "isotope")),
@@ -187,7 +187,6 @@ namespace Aetherdrift
                 "drift" => ("Drift", Units(Game.DriftCost, "isotope")),
                 _ => (root.ClassListContains("wide") ? "Listening post" : "Listen", Units(b.PostAlloyCost, "alloy"))
             };
-            if (o.Id == "post") c.Tip = "Leave a listening post. Warns of a sweep one turn sooner. Dulls the ping while you anchor beside it. A little louder every turn.";
             return c;
         }
 
@@ -226,12 +225,12 @@ namespace Aetherdrift
                 foreach (var o in offers.Where(Worth))
                 {
                     if (o.Id == "end" || o.Id == "refit" || o.Id == "send" || o.Id == "hot") continue;
-                    if (o.Id == "quiet") row.Add(new Cells.Cell { Key = "harvest", Name = "Harvest", Detail = "quiet or hot", Tip = "Run the refineries quiet or hot.", Blocked = o.Blocked, Act = () => { if (o.Blocked != null) Refuse(o.Blocked); else Toggle(List.Harvest); } });
+                    if (o.Id == "quiet") row.Add(new Cells.Cell { Key = "harvest", Name = "Harvest", Detail = "quiet or hot", Tip = Meaning("harvest"), Blocked = o.Blocked, Act = () => { if (o.Blocked != null) Refuse(o.Blocked); else Toggle(List.Harvest); } });
                     else if (Usual.Contains(o.Id)) row.Add(Usually(o));
                     else own.Add(new Cells.Cell { Key = o.Target == "" || Game.Node(o.Target) != null ? o.Id : o.Id + "-" + o.Target, Name = o.Label, Detail = o.Hint, Blocked = o.Blocked, Deadly = o.Deadly, Tip = o.Hint, Act = () => Give(o) });
                 }
                 if (node == null && offers.Any(o => o.Id == "send" && o.Allowed)) own.Add(new Cells.Cell { Key = "send", Name = "Send a ship", Detail = "Keep a rested ship where the sweep goes next.", Act = () => Toggle(List.Send) });
-                if (node == null && offers.Any(o => o.Id == "refit" && o.Allowed)) row.Add(new Cells.Cell { Key = "refit", Name = "Refit", Detail = "alloy only", Tip = "Fit a module. Costs alloy, not an action.", Act = () => Toggle(List.Refit) });
+                if (node == null && offers.Any(o => o.Id == "refit" && o.Allowed)) row.Add(new Cells.Cell { Key = "refit", Name = "Refit", Detail = "alloy only", Tip = Meaning("refit"), Act = () => Toggle(List.Refit) });
             }
             else if (open == List.Refit)
             {
@@ -284,7 +283,7 @@ namespace Aetherdrift
             string change = Game.Finale is JudasChapter && end.Hint.IndexOf("Suspicion") is var at0 && at0 >= 0 ? end.Hint.Substring(at0).TrimEnd('.').ToLowerInvariant() : (Mathf.RoundToInt(Game.EndTurnForecast) == 0 ? "signature stays" : "signature " + Signed(Game.EndTurnForecast));
             endTurn.text = "End turn\n<size=12>" + (end.Deadly ? "Loses the ship" : change) + "</size>";
             endTurn.EnableInClassList("deadly", end.Deadly);
-            State(endTurn, end.Blocked, $"{end.Hint} Each action you do not use cools the hull by {Mathf.RoundToInt(Game.Balance.RestDecay)}.");
+            State(endTurn, end.Blocked, $"{Meaning("end")}\n{end.Hint}");
 
             // Words over the buttons.
             bool listed = title != null;
@@ -296,6 +295,7 @@ namespace Aetherdrift
             }
             // A place with nothing to press says why.
             if (node != null && own.Count + row.Count == 0 && s.ActionsLeft > 0 && Live && offers.FirstOrDefault(o => o.Blocked != null) is { } stuck) nodeInfo.text += " " + stuck.Blocked;
+            if (node != null && row.Count > 0 && Live && TeachHold) nodeInfo.text += " Hold any button to read what it does.";
             if (whyNot != "") nodeInfo.text = whyNot;
             nodeInfo.EnableInClassList("why", whyNot != "");
             nodeName.EnableInClassList("prompt", node == null && !listed);

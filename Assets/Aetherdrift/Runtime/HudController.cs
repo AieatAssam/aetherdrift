@@ -17,7 +17,7 @@ namespace Aetherdrift
         UIDocument doc;
         VisualElement root, safe, sheet, card, choices, end, titles, naming, curtain, tooltip, cardLines, endLines, subtitle;
         Label turn, turnKey, orders, isotopes, alloy, signature, camo, sweep, status, log, nodeName, nodeInfo, hint, tooltipText, subtitleSpeaker, subtitleText;
-        Button endTurn, mute;
+        Button endTurn;
         VisualElement actionRow, special, contacts, pickList, top, foot;
         readonly Dictionary<Button, string> tips = new Dictionary<Button, string>();
         readonly Queue<string> lines = new Queue<string>();
@@ -41,6 +41,12 @@ namespace Aetherdrift
         /// <summary>True while the chapter is running and nothing is over it.</summary>
         bool Live => Game.State.Outcome == Outcome.None;
 
+        /// <summary>
+        /// The dots an inch at which one unit of the panel is one dot. A phone's panel is as large as on paper. A tablet's is held further
+        /// away, and there that made buttons of 36 points and words of 10: on a tablet one unit is a little over one of the system's points.
+        /// </summary>
+        public static float ReferenceFor(float dpi, bool tablet) => tablet ? Mathf.Min(160f, dpi / 2.2f) : 160f;
+
         /// <summary>Set to draw the panels at the size another device would (store pictures taken on a Mac).</summary>
         public static float? StandInDpi;
 
@@ -49,6 +55,7 @@ namespace Aetherdrift
             doc = GetComponent<UIDocument>();
             // A cursor needs less room than a thumb.
             if (!Application.isEditor && !Application.isMobilePlatform) doc.panelSettings.referenceDpi = StandInDpi ?? 215;
+            else if (!Application.isEditor) doc.panelSettings.referenceDpi = ReferenceFor(Screen.dpi > 0f ? Screen.dpi : 264f, Journey.Tablet);
             root = doc.rootVisualElement;
             T Q<T>(string n) where T : VisualElement => root.Q<T>(n);
             safe = Q<VisualElement>("safe"); sheet = Q<VisualElement>("sheet"); curtain = Q<VisualElement>("curtain");
@@ -61,17 +68,16 @@ namespace Aetherdrift
             orders = Q<Label>("orders"); subtitle = Q<VisualElement>("subtitle"); subtitleSpeaker = Q<Label>("subtitle-speaker"); subtitleText = Q<Label>("subtitle-text");
             contacts = Q<VisualElement>("contacts"); actionRow = Q<VisualElement>("action-row"); special = Q<VisualElement>("special"); pickList = Q<VisualElement>("pick-list");
             top = Q<VisualElement>("top"); foot = Q<VisualElement>("foot"); cardLines = Q<VisualElement>("card-lines"); endLines = Q<VisualElement>("end-lines");
-            endTurn = Bind("end-turn", EndTurn); mute = Bind("mute", ToggleMute);
-            mute.generateVisualContent += DrawSpeaker;
+            endTurn = Bind("end-turn", EndTurn);
             contactCells = new Cells(this, contacts, "contact", false); actionCells = new Cells(this, actionRow, "action", false, endTurn);
             specialCells = new Cells(this, special, "order", true); pickCells = new Cells(this, pickList, "module", true); choiceCells = new Cells(this, choices, "choice", true);
-            BindScreens();
-            root.RegisterCallback<PointerDownEvent>(_ => uiPressed = Time.frameCount, TrickleDown.TrickleDown);
+            BindScreens(); BindMenu();
+            root.RegisterCallback<PointerDownEvent>(e => { uiPressed = Time.frameCount; if (e.pointerType != UnityEngine.UIElements.PointerType.mouse) HideTip(); }, TrickleDown.TrickleDown);
             root.RegisterCallback<PointerUpEvent>(_ => uiPressed = Time.frameCount, TrickleDown.TrickleDown);
-            foreach (var e in new[] { sheet, subtitle, card.Q<VisualElement>(className: "card"), end.Q<VisualElement>(className: "card"), about.Q<VisualElement>(className: "card"), pickList, titles, naming }) e.AddToClassList("fade");
+            foreach (var e in new[] { sheet, subtitle, card.Q<VisualElement>(className: "card"), end.Q<VisualElement>(className: "card"), about.Q<VisualElement>(className: "card"), menu.Q<VisualElement>(className: "card"), help.Q<VisualElement>(className: "card"), pickList, titles, naming }) e.AddToClassList("fade");
             foreach (var e in new VisualElement[] { sweep, log, nodeInfo }) { e.AddToClassList("fade"); e.AddToClassList("still"); }
             root.Query(className: "fade").ForEach(e => Show(e, e.ClassListContains("card"))); // nothing is up until Refresh says so
-            foreach (var e in new[] { top, foot, mute }) Show(e, false);
+            foreach (var e in new[] { top, foot, menuButton }) Show(e, false);
             counters = new[] { new Counter(signature), new Counter(camo, "%"), new Counter(isotopes), new Counter(alloy) };
             // A scene that opens behind black must be black in its very first frame.
             DrawCurtain();
@@ -122,7 +128,7 @@ namespace Aetherdrift
             // Spoken lines stand above the panel, over whatever is there: a lit dock, the face of the Earth.
             Back(root.Q<VisualElement>("subtitle"), .80f, true, true, true, true, 48, 30, 40f, 26f).style.bottom = -22f;
             solid = Back(foot, .84f, wide, wide, true, false, across, 48, side, 30f); Show(solid, false);     // a list is read, not looked through
-            foreach (var layer in new[] { card, end, about }) Back(layer.Q<VisualElement>(className: "card"), .94f, wide, wide, true, false, across, 64, side);
+            foreach (var layer in new[] { card, end, about, menu, help }) Back(layer.Q<VisualElement>(className: "card"), .94f, wide, wide, true, false, across, 64, side);
         }
 
         /// <summary>How dark the panels make this point of the screen (0 to 1 each way, from the bottom left). A star behind them must dim as if by gas, not turn into a grey disc.</summary>
@@ -138,18 +144,6 @@ namespace Aetherdrift
                 most = Mathf.Max(most, Mathf.Clamp01(1f - Mathf.Max(Mathf.Max(r.xMin - p.x, p.x - r.xMax), Mathf.Max(r.yMin - p.y, p.y - r.yMax)) / fall));
             }
             return most;
-        }
-
-        /// <summary>A small speaker in the corner: waves when on, struck through when off.</summary>
-        static void DrawSpeaker(MeshGenerationContext c)
-        {
-            var p = c.painter2D; var o = c.visualElement.contentRect.center;
-            Vector2 At(float x, float y) => o + new Vector2(x, y);
-            p.fillColor = p.strokeColor = new Color(.86f, .90f, .87f); p.lineWidth = 1.5f; p.lineCap = LineCap.Round;
-            p.BeginPath(); p.MoveTo(At(-9, -3)); p.LineTo(At(-5, -3)); p.LineTo(At(0, -7)); p.LineTo(At(0, 7)); p.LineTo(At(-5, 3)); p.LineTo(At(-9, 3)); p.ClosePath(); p.Fill();
-            if (AudioDirector.Muted) { p.BeginPath(); p.MoveTo(At(4, -4)); p.LineTo(At(11, 4)); p.MoveTo(At(11, -4)); p.LineTo(At(4, 4)); p.Stroke(); return; }
-            p.BeginPath(); p.Arc(At(0, 0), 5f, -45f, 45f); p.Stroke();
-            p.BeginPath(); p.Arc(At(0, 0), 9.5f, -45f, 45f); p.Stroke();
         }
 
         /// <summary>A number that runs to its new value and lights up on the way.</summary>
@@ -196,7 +190,7 @@ namespace Aetherdrift
         Button Bind(string name, System.Action action)
         {
             var b = root.Q<Button>(name);
-            b.clicked += action;
+            b.clicked += () => { if (tookHold != b) action(); };
             Ready(b);
             return b;
         }
@@ -204,8 +198,9 @@ namespace Aetherdrift
         void Ready(Button b)
         {
             b.focusable = false; // Space must always mean End Turn, not "press the last button".
-            b.RegisterCallback<PointerEnterEvent>(e => ShowTip(b, e.pointerType));
-            b.RegisterCallback<PointerLeaveEvent>(_ => tooltip.style.display = DisplayStyle.None);
+            b.RegisterCallback<PointerEnterEvent>(e => { if (e.pointerType == UnityEngine.UIElements.PointerType.mouse) ShowTip(b); });
+            b.RegisterCallback<PointerLeaveEvent>(e => { if (e.pointerType == UnityEngine.UIElements.PointerType.mouse) HideTip(); });
+            ReadyHold(b);
         }
 
         void Start()
@@ -246,7 +241,7 @@ namespace Aetherdrift
             if (Game == null) return;
             if (held != GameRoot.Hold) { held = GameRoot.Hold; safe.style.display = held ? DisplayStyle.None : DisplayStyle.Flex; }
             if (held) return;
-            ApplySafeArea();
+            ApplySafeArea(); TickHold();
             var k = Keyboard.current;
             if (k != null && k.mKey.wasPressedThisFrame) ToggleMute();
             if (UpdateScreens(k)) return;
@@ -260,7 +255,9 @@ namespace Aetherdrift
             // A card may use the room under the readings, and no more, so it can never cover them.
             float clear = top.layout.height - top.resolvedStyle.paddingBottom + 4f;
             if (clear > 0f && !Mathf.Approximately(clear, cardClear)) { cardClear = clear; card.style.paddingTop = end.style.paddingTop = clear; }
-            if (k == null || !Live || Journey.Leaving) return;
+            if (k == null || Journey.Leaving) return;
+            if (k.escapeKey.wasPressedThisFrame) { Escape(); return; }
+            if (!Live || MenuUp) return;
             int digit = -1;
             for (int i = 0; i < 9; i++) if (k[Key.Digit1 + i].wasPressedThisFrame) digit = i;
             if (Game.PendingEvent != null)
@@ -269,7 +266,6 @@ namespace Aetherdrift
                 else if (digit >= 0) choiceCells.Press(digit);
                 return;
             }
-            if (k.escapeKey.wasPressedThisFrame && open != List.None) { CloseList(); return; }
             // Numbers count along whatever is open: the list, or else the buttons in the order they stand.
             if (digit >= 0)
             {
@@ -293,10 +289,10 @@ namespace Aetherdrift
         {
             if (Game == null) return;
             var s = Game.State; var b = Game.Balance; bool play = Journey.Stage == Stage.Play;
-            tooltip.style.display = DisplayStyle.None; // its button may have gone
-            Show(top, play && s.Outcome != Outcome.Ending); Show(foot, play); Show(mute, true);
+            HideTip(); // its button may have gone
+            Show(top, play && s.Outcome != Outcome.Ending); Show(foot, play);
             RefreshTitle();
-            if (!play) return;
+            if (!play) { RefreshMenu(); return; }
             turn.text = s.Turn.ToString(); turnKey.text = $"Turn / {b.TurnsToSurvive}";
             counters[0].Set(Mathf.RoundToInt(s.Signature), snapNumbers); counters[1].Set(Mathf.RoundToInt(Game.Camouflage * 100f), snapNumbers);
             counters[2].Set(s.Isotopes, snapNumbers); counters[3].Set(s.Alloy, snapNumbers); snapNumbers = false;
@@ -304,16 +300,15 @@ namespace Aetherdrift
             signature.EnableInClassList("loud", s.Signature >= 65f && !(Game.Finale is ApexChapter));
             orders.text = $"<color=#9CCDC6>Roe</color>  {Game.Orders}";
             Show(orders, Game.Orders != "" && Game.PendingEvent == null && open == List.None);
-            mute.MarkDirtyRepaint();
             sweep.text = SweepText(); Reveal(sweep, sweep.text != "");
             sweep.EnableInClassList("active", s.Sweep == SweepPhase.Active);
             status.text = StatusText(); Show(status, Live && status.text != "" && open == List.None);
             log.text = string.Join("\n", lines);
-            State(mute, null, "Sound on or off. Subtitles are always shown.");
             RefreshOrders();
             RefreshCard();
             Reveal(log, lines.Count > 0 && Live && Game.PendingEvent == null && open == List.None);
             RefreshEnd();
+            RefreshMenu();
         }
 
         static void Show(VisualElement e, bool on) => e.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
@@ -322,7 +317,7 @@ namespace Aetherdrift
         {
             // Kept hoverable while unavailable so the tooltip can explain why.
             b.EnableInClassList("blocked", blocked != null);
-            tips[b] = blocked ?? tip;
+            tips[b] = blocked == null ? tip : string.IsNullOrEmpty(tip) || tip == blocked ? blocked : $"{tip}\n<color=#FF8E70>{blocked}</color>";
         }
 
         /// <summary>A row of buttons that keeps the same button for the same thing, so a change on screen never takes one from under a finger.</summary>
@@ -345,7 +340,7 @@ namespace Aetherdrift
             Button Make(string key)
             {
                 var b = new Button { name = key == "" ? null : NameOf(key) }; b.AddToClassList(style); hud.Ready(b);
-                b.clicked += () => Press(key);
+                b.clicked += () => { if (hud.tookHold != b) Press(key); };
                 if (!detailed) return b;
                 Label Add(VisualElement to, string name, string look) { var l = new Label { name = name, pickingMode = PickingMode.Ignore }; l.AddToClassList(look); to.Add(l); return l; }
                 if (style == "module")
@@ -381,9 +376,12 @@ namespace Aetherdrift
             }
         }
 
-        void ShowTip(Button b, string pointerType)
+        void HideTip() => tooltip.style.display = DisplayStyle.None;
+
+        /// <summary>Says what a button does. False if there is nothing to add to the words on it.</summary>
+        bool ShowTip(Button b)
         {
-            if (pointerType != UnityEngine.UIElements.PointerType.mouse || !tips.TryGetValue(b, out var text)) return;
+            if (!tips.TryGetValue(b, out var text)) return false;
             tooltipText.text = text;
             tooltip.style.display = string.IsNullOrEmpty(text) || b.text.StartsWith(text) || text == "The " + b.text.Split('\n')[0] ? DisplayStyle.None : DisplayStyle.Flex;
             var at = safe.WorldToLocal(b.worldBound);
@@ -393,6 +391,7 @@ namespace Aetherdrift
             if (SubtitleVisible) over = Mathf.Min(over, safe.WorldToLocal(subtitle.worldBound).yMin);     // nor across somebody speaking
             if (over < 60f) { tooltip.style.bottom = StyleKeyword.Auto; tooltip.style.top = at.yMax + 6; }
             else { tooltip.style.top = StyleKeyword.Auto; tooltip.style.bottom = safe.layout.height - over + 8; }
+            return tooltip.style.display == DisplayStyle.Flex;
         }
 
         /// <summary>The height everything was drawn to fit, clear of notch and home bar.</summary>
@@ -416,11 +415,11 @@ namespace Aetherdrift
             // Panels run to the screen edge; only their contents keep clear of the notch and home indicator.
             safe.style.paddingLeft = tl.x; safe.style.paddingRight = br.x;
             top.style.paddingTop = 12 + tl.y;
-            mute.style.top = 4 + tl.y; mute.style.right = 4 + br.x; // clear of the notch
+            menuButton.style.top = 4 + tl.y; menuButton.style.right = 4 + br.x; // clear of the notch
             foot.style.paddingBottom = Mathf.Max(14f, br.y + 2f); // the subtitle needs this too, when it stands alone
             titles.style.paddingBottom = br.y; titles.style.paddingTop = tl.y;
-            about.style.paddingTop = tl.y;
-            foreach (var layer in new[] { card, end, about })
+            about.style.paddingTop = menu.style.paddingTop = help.style.paddingTop = tl.y;
+            foreach (var layer in new[] { card, end, about, menu, help })
             {
                 layer.style.paddingLeft = tl.x; layer.style.paddingRight = br.x;
                 layer.Q<VisualElement>(className: "card").style.paddingBottom = 16 + br.y;

@@ -35,11 +35,14 @@ namespace Aetherdrift
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() { FilmSeen = false; Campaign = null; Stage = Stage.Title; Problem = null; CanContinue = false; Dark = 0f; then = null; }
 
+        /// <summary>By its real size, since a model's name says nothing about ones not made yet.</summary>
+        public static bool Tablet => SystemInfo.deviceModel.StartsWith("iPad") || Screen.dpi > 0f && Mathf.Min(Screen.width, Screen.height) / Screen.dpi > 3.4f;
+
         /// <summary>A phone held sideways has no room for the orders. Tablets may turn as they like.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void HoldPhonesUpright()
         {
-            if (!Application.isMobilePlatform || SystemInfo.deviceModel.StartsWith("iPad") || Screen.dpi > 0f && Mathf.Min(Screen.width, Screen.height) / Screen.dpi > 3.4f) return;
+            if (!Application.isMobilePlatform || Tablet) return;
             Screen.autorotateToLandscapeLeft = Screen.autorotateToLandscapeRight = Screen.autorotateToPortraitUpsideDown = false;
             Screen.autorotateToPortrait = true; Screen.orientation = ScreenOrientation.Portrait;
         }

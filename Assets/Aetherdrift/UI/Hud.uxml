@@ -87,7 +87,26 @@
       <ui:VisualElement class="rule" picking-mode="Ignore"><ui:VisualElement class="gem" picking-mode="Ignore" /></ui:VisualElement>
       <ui:Label name="chapter-place" picking-mode="Ignore" />
     </ui:VisualElement>
-    <ui:Button name="mute" />
+    <ui:VisualElement name="menu-layer" class="layer">
+      <ui:VisualElement class="card">
+        <ui:Label name="menu-where" class="title" />
+        <ui:VisualElement class="rule"><ui:VisualElement class="gem" /></ui:VisualElement>
+        <ui:Label text="Your voyage is saved after every order." class="body" />
+        <ui:Button name="menu-help" text="How to play" class="action" />
+        <ui:Button name="menu-sound" class="action" />
+        <ui:Button name="menu-title" text="Leave for the title" class="action" />
+        <ui:Button name="menu-close" text="Back to the game" class="action primary" />
+      </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:VisualElement name="help-layer" class="layer">
+      <ui:VisualElement class="card">
+        <ui:Label text="How to play" class="title" />
+        <ui:VisualElement class="rule"><ui:VisualElement class="gem" /></ui:VisualElement>
+        <ui:ScrollView name="help-lines" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" />
+        <ui:Button name="help-close" text="Back" class="action quiet" />
+      </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:Button name="menu" />
     <ui:VisualElement name="tooltip" picking-mode="Ignore"><ui:Label name="tooltip-text" picking-mode="Ignore" /></ui:VisualElement>
   </ui:VisualElement>
   <ui:VisualElement name="curtain" picking-mode="Ignore" />

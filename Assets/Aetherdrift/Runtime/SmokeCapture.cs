@@ -142,7 +142,7 @@ namespace Aetherdrift
         void StandIn(string[] part)
         {
             times = part.Length > 3 ? int.Parse(part[3]) : 1;
-            if (part.Length > 4) { HudController.StandInDpi = Screen.dpi * times * 160f / float.Parse(part[4], System.Globalization.CultureInfo.InvariantCulture); if (hud != null) hud.GetComponent<UnityEngine.UIElements.UIDocument>().panelSettings.referenceDpi = HudController.StandInDpi.Value; }
+            if (part.Length > 4) { float dpi = float.Parse(part[4], System.Globalization.CultureInfo.InvariantCulture); HudController.StandInDpi = Screen.dpi * times * HudController.ReferenceFor(dpi, Mathf.Min(Screen.width, Screen.height) * times / dpi > 3.4f) / dpi; if (hud != null) hud.GetComponent<UnityEngine.UIElements.UIDocument>().panelSettings.referenceDpi = HudController.StandInDpi.Value; }
         }
 
         IEnumerator Everything(int ending)
@@ -437,6 +437,13 @@ namespace Aetherdrift
             yield return Press("continue"); yield return new WaitForSeconds(1f);
             Expect("Continue goes on where it was left", Journey.Stage == Stage.Play && Mark() == was && G.Chapter.Number == 3);
             yield return Shot("title_continued"); Expect("and the game is on the screen, not the title", !Seen("title-layer") && Seen("end-turn"));
+            yield return Key(UnityEngine.InputSystem.Key.Escape); Expect("Escape opens the menu", hud.MenuUp && Seen("menu-layer"));
+            yield return Key(UnityEngine.InputSystem.Key.Space); yield return Key(UnityEngine.InputSystem.Key.D); Expect("no order is given behind the menu", Mark() == was);
+            yield return Press("menu-help"); yield return new WaitForSeconds(.4f); yield return Shot("menu_help_ch3");
+            yield return Key(UnityEngine.InputSystem.Key.Escape); Expect("Escape goes back from help to the menu", Seen("menu-layer") && !Seen("help-layer"));
+            yield return Press("menu-close"); Expect("the menu closes", !hud.MenuUp && Mark() == was);
+            yield return Hold("end-turn", .9f, "hold_end_turn"); Expect("a held button is explained and gives no order", tipSeen && Mark() == was);
+            yield return Hold("end-turn", .05f, null); Expect("a short touch gives the order", !tipSeen && G.State.Turn > int.Parse(was.Split('|')[0]));
             // An unusable save says so and offers a new voyage.
             var old = SaveStore.Load(); old.Version = 1; SaveStore.Save(old);
             Journey.ToTitle();
@@ -448,6 +455,57 @@ namespace Aetherdrift
             yield return Arrive(1, "again");
             Expect("a new voyage after a finished one finds the Other Ark", G.IsPresent(C.OtherArk));
             yield return new WaitForSeconds(1.5f); yield return Press("contact-" + C.OtherArk); yield return new WaitForSeconds(2f); yield return Shot("other_ark");
+            yield return MenuInPlay();
+        }
+
+        /// <summary>The menu over a first turn, over a line that a tap would pass, and over a card; then away to the title and back.</summary>
+        IEnumerator MenuInPlay()
+        {
+            for (float t = 0; hud.SubtitleVisible && t < 40f; t += Time.unscaledDeltaTime) yield return null;
+            yield return Press("menu"); yield return new WaitForSeconds(.4f); yield return Shot("menu"); Expect("the menu opens", hud.MenuUp);
+            yield return Press("menu-help"); yield return new WaitForSeconds(.4f); yield return Shot("menu_help"); Expect("how to play opens", Seen("help-layer"));
+            yield return Press("help-close"); yield return Press("menu-close");
+            HudController.ForgetHold(); yield return Choose(C.Derelict); yield return new WaitForSeconds(.5f); yield return Shot("hold_hint");
+            if (finger != null) Expect("a new player is told to hold", Ui.Q<Label>("node-info").text.Contains("Hold any button"));
+            foreach (string b in new[] { "scan", "drift" }) { string was = Mark(); yield return Hold(b, .9f, "hold_" + b); Expect($"{b} is explained when held", tipSeen && Mark() == was); }
+            yield return Press("scan");
+            for (float t = 0; !hud.CardVisible && t < 24f; t += Time.unscaledDeltaTime) yield return null;
+            string card = G.State.PendingEventId, at = Mark(); yield return new WaitForSeconds(.6f);
+            yield return Press("menu"); yield return new WaitForSeconds(.4f); yield return Shot("menu_over_card"); Expect("the menu covers a card", hud.MenuUp && hud.CardVisible && card != "" && Ui.Q("card-layer").resolvedStyle.visibility == Visibility.Hidden);
+            yield return Key(UnityEngine.InputSystem.Key.Digit1); Expect("no answer is given behind the menu", G.State.PendingEventId == card);
+            yield return Press("menu-close"); Expect("the card is still there", hud.CardVisible && Ui.Q("card-layer").resolvedStyle.visibility == Visibility.Visible);
+            yield return Press("menu"); yield return Press("menu-title"); yield return AtTitle(); yield return Press("continue"); yield return new WaitForSeconds(1.5f);
+            Expect("leaving by the menu and going on keeps the place", Journey.Stage == Stage.Play && Mark() == at && !hud.MenuUp);
+            // A card that waits for somebody to finish: the press that opens the menu must not count as "go on".
+            Journey.Adopt(new Campaign(StoryContent.Chapters(), 5), Stage.Play); yield return Arrive(1, "line");
+            for (float t = 0; (Journey.Dark > 0f || !hud.SubtitleVisible) && t < 20f; t += Time.unscaledDeltaTime) yield return null;
+            G.Scan(C.Derelict); bool line = hud.SubtitleVisible && G.PendingEvent != null && !hud.CardVisible;
+            yield return Press("menu"); yield return new WaitForSeconds(1f);
+            Expect("a press on the menu does not pass a spoken line", line && hud.MenuUp && !hud.CardVisible);
+            yield return new WaitForSeconds(8f); Expect("and no card opens behind it", !hud.CardVisible && hud.MenuUp);
+            yield return Press("menu-close"); for (float t = 0; !hud.CardVisible && t < 24f; t += Time.unscaledDeltaTime) yield return null;
+            Expect("the card opens once the menu is gone", hud.CardVisible);
+        }
+
+        bool tipSeen;
+
+        /// <summary>A finger rests on a button, and is lifted. Handed to the panel, so it is a finger whatever this Mac has.</summary>
+        IEnumerator Hold(string name, float seconds, string shot)
+        {
+            alive = Time.realtimeSinceStartup; yield return new WaitForSeconds(.4f);
+            var ui = Ui; var b = ui.Q<Button>(name); tipSeen = false; if (b == null) { Expect($"{name} is there to hold", false); yield break; }
+            var t = new UnityEngine.Touch { fingerId = 0, position = b.worldBound.center, phase = UnityEngine.TouchPhase.Began, tapCount = 1 };
+            using (var down = PointerDownEvent.GetPooled(t)) ui.panel.visualTree.SendEvent(down);
+            for (float left = seconds; left > 0f; left -= Mathf.Min(Time.unscaledDeltaTime, 1f / 30f)) yield return null;
+            tipSeen = Seen("tooltip"); if (shot != null) yield return Shot(shot);
+            t.phase = UnityEngine.TouchPhase.Ended;
+            using (var up = PointerUpEvent.GetPooled(t)) ui.panel.visualTree.SendEvent(up);
+            yield return null; yield return null;
+        }
+
+        static IEnumerator Key(UnityEngine.InputSystem.Key key)
+        {
+            var k = InputSystem.AddDevice<Keyboard>(); yield return null; yield return Key(k, key); InputSystem.RemoveDevice(k);
         }
 
         bool filming;      // presses wait
@@ -669,11 +727,14 @@ namespace Aetherdrift
             yield return Key(keys, UnityEngine.InputSystem.Key.R);
             Check("key R closes the list", !Seen("pick-list"));
             bool muted = AudioDirector.Muted;
-            yield return Tap(screen, 10, ButtonAt("mute"));
+            yield return Tap(screen, 10, ButtonAt("menu")); yield return new WaitForSeconds(.4f);
+            Check("tap Menu opens it", hud.MenuUp);
+            yield return Tap(screen, 12, ButtonAt("menu-sound"));
             bool tapped = AudioDirector.Muted != muted;
             Check("tap Sound mutes everything", tapped);
             yield return Key(keys, UnityEngine.InputSystem.Key.M);
             Check("key M switches it back", tapped && AudioDirector.Muted == muted);
+            yield return Tap(screen, 13, ButtonAt("menu-close")); Check("tap Back to the game closes it", !hud.MenuUp);
             AudioDirector.Muted = muted;
             root.Select(C.Derelict);
             yield return new WaitForSeconds(1f);

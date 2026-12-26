@@ -43,13 +43,13 @@ namespace Aetherdrift
                 if (SubtitleVisible && subtitleUntil < beat) subtitleUntil = beat;
             }
             CarryStatic(now);
-            bool waiting = Game.PendingEvent != null && Live;
+            bool waiting = Game.PendingEvent != null && Live && !MenuUp;
             if (CardVisible || endOpen != Outcome.None)
             {
-                if (reading.Count > 0 && now >= readAt && !AudioDirector.Hushed) { speaking = reading.Dequeue(); readAt = now + Say(speaking); }
+                if (!MenuUp && reading.Count > 0 && now >= readAt && !AudioDirector.Hushed) { speaking = reading.Dequeue(); readAt = now + Say(speaking); }
                 return;
             }
-            if (now >= subtitleUntil)
+            if (now >= subtitleUntil && !MenuUp)     // nobody starts a line behind the menu
             {
                 bool next = subtitles.Count > 0;
                 if (next)
@@ -59,11 +59,11 @@ namespace Aetherdrift
                     subtitleUntil = now + Say(line);
                 }
                 Reveal(subtitle, next);
-                if (next) tooltip.style.display = DisplayStyle.None;     // it would lie across the words
+                if (next) HideTip();     // it would lie across the words
             }
             // Say so when a card is waiting for the line, since a press skips to it.
             if (SubtitleVisible) subtitleSpeaker.text = waiting ? speaking.Speaker + "  <color=#A6B6AC>Tap to go on</color>" : speaking.Speaker;
-            bool skip = waiting && (Pointer.current?.press.wasPressedThisFrame ?? false);
+            bool skip = waiting && (Pointer.current?.press.wasPressedThisFrame ?? false) && !OnMenuButton(Pointer.current.position.ReadValue());
             if (waiting && (skip || now >= cardDue || !SubtitleVisible)) OpenCard();
         }
 

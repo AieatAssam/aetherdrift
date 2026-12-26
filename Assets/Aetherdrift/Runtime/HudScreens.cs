@@ -47,7 +47,7 @@ namespace Aetherdrift
             list.scrollOffset = Vector2.zero; Refresh();
         }
 
-        void Leave(System.Action by) { if (Journey.Leaving) return; AudioDirector.Sfx("ui_tap"); AudioDirector.StopVoice(); reading.Clear(); by(); }
+        void Leave(System.Action by) { if (Journey.Leaving) return; AudioDirector.Sfx("ui_tap"); AudioDirector.StopVoice(); reading.Clear(); subtitles.Clear(); speaking = null; subtitle.style.display = DisplayStyle.None; CarryStatic(Clock); by(); }
 
         // ---- Title and chapter name ----------------------------------------
 
